@@ -1,0 +1,44 @@
+service: dtp-mix
+frameworkVersion: '4'
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  environment:
+    DTP_MIX_ORIGIN: ${param:siteOrigin}
+    DTP_MIX_PASSWORD_PARAMETER: ${param:passwordParameter}
+    DTP_MIX_TABLE: !Ref MixTable
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem]
+          Resource: !GetAtt MixTable.Arn
+        - Effect: Allow
+          Action: ssm:GetParameter
+          Resource: arn:aws:ssm:${aws:region}:${aws:accountId}:parameter${param:passwordParameter}
+
+functions:
+  auth:
+    handler: src/lambda.handler
+    events:
+      - httpApi: 'POST /api/auth/login'
+      - httpApi: 'POST /api/auth/logout'
+      - httpApi: 'GET /api/auth/session'
+
+resources:
+  Resources:
+    MixTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: dtp-mix-${sls:stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - { AttributeName: PK, AttributeType: S }
+          - { AttributeName: SK, AttributeType: S }
+        KeySchema:
+          - { AttributeName: PK, KeyType: HASH }
+          - { AttributeName: SK, KeyType: RANGE }
+        TimeToLiveSpecification:
+          AttributeName: expiresAt
+          Enabled: true

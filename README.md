@@ -13,11 +13,26 @@ npm run dev
 
 The default demo has three short synthesized audio sketches, artwork, and precomputed waveforms. It runs without credentials or AWS services. Open `/` for the archive or `/track/after-hours-vol-01` for a shareable track page.
 
+The palette button beside the light/dark switch offers the site default, mint, ice blue, and violet. Each visitor's palette and light/dark selections are saved independently in their browser.
+
 ```sh
 npm run build
+npm run typecheck
 npx playwright install chromium
 npm test
 ```
+
+## Admin sign-in locally
+
+Copy `api/.env.example` to `api/.env`. Generate a password hash (zsh example), then put the output in `DTP_MIX_ADMIN_PASSWORD_HASH` in `api/.env`:
+
+```sh
+read -rs 'password?Admin password: '
+printf '%s' "$password" | npm run --silent hash-password -w api
+unset password
+```
+
+Run `npm run dev:api` alongside `npm run dev` and visit [localhost:5173/login](http://localhost:5173/login). If you use a different frontend address, set `DTP_MIX_ORIGIN` to its exact origin. The local API stores sessions in memory and forgets them when restarted. `/settings` checks the session before opening and supports sign-out.
 
 ## Connect a public catalog
 
@@ -25,4 +40,6 @@ Copy `web/.env.example` to `web/.env.local` and set `VITE_API_BASE=/api` (or a f
 
 Deploy the contents of `web/dist` to a static host. Configure client-side route fallback to `index.html` for `/track/*` and other SPA paths, leaving asset and API responses intact.
 
-Admin sign-in, settings and library editing, direct S3 uploads, automated waveform processing, and AWS infrastructure are subsequent V1 milestones.
+`api/serverless.yml` defines the auth Lambda, HTTP API routes, and DynamoDB session table. It takes a `siteOrigin` parameter (the exact public HTTPS origin) and a `passwordParameter` parameter (the absolute path to an SSM `SecureString` holding the scrypt hash). Forward `/api/auth/*` to the HTTP API on the same public site origin with caching disabled, preserving `Origin`, `Cookie`, and `Set-Cookie`. Production cookies are HTTP-only, secure, and valid for seven days; DynamoDB stores token hashes and expires them with TTL.
+
+Profile and library editing, direct S3 uploads, automated waveform processing, and the rest of the AWS hosting stack are subsequent V1 milestones.

@@ -4,10 +4,12 @@ import { computed } from 'vue'
 import { isDemo } from '../api/catalog'
 import { useCatalog } from '../stores/catalog'
 import { usePlayer } from '../stores/player'
+import { useAuth } from '../stores/auth'
 import TrackRow from '../components/TrackRow.vue'
 
 const catalog = useCatalog()
 const player = usePlayer()
+const auth = useAuth()
 const latestIndex = computed(() => catalog.tracks.reduce((latest, track, index, tracks) => (
   track.publishedAt > tracks[latest].publishedAt ? index : latest
 ), 0))
@@ -67,6 +69,9 @@ const links = computed(() => (catalog.profile?.links ?? []).filter(({ url }) => 
     <ol v-else class="track-list">
       <TrackRow v-for="(track, index) in catalog.tracks" :key="track.id" :track="track" :index="index" />
     </ol>
-    <footer v-if="isDemo" class="archive__footer mono"><span>Demo catalog · Original audio sketches</span><span>DTP / MIX</span></footer>
+    <footer class="archive__footer mono">
+      <span v-if="isDemo">Demo catalog · Original audio sketches</span>
+      <RouterLink :to="{ name: auth.authenticated ? 'settings' : 'login' }">{{ auth.authenticated ? 'Settings' : 'Admin login' }}</RouterLink>
+    </footer>
   </section>
 </template>
