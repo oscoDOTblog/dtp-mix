@@ -177,24 +177,48 @@ test('edits, reorders, republishes, and deletes tracks from the library', async 
     .toEqual(['First wave', 'Second wave'])
   await expect(firstRow).toContainText('published')
 
+  const editor = page.getByRole('dialog')
+  const artworkInput = editor.getByLabel('Change cover artwork')
+  const cover = { name: 'new-cover.png', mimeType: 'image/png', buffer: png }
+  const originalArtwork = list.find(({ id }) => id === first.id)?.artworkUrl
   await firstRow.getByRole('button', { name: 'Edit track' }).click()
-  await page.getByRole('dialog').getByLabel('Track title').fill('Renamed wave')
-  await page.getByRole('dialog').getByLabel('Genre').fill('Ambient test')
-  await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click()
+  await artworkInput.setInputFiles(cover)
+  await expect(editor.locator('.image-picker__preview img')).toHaveAttribute('src', /^blob:/)
+  await editor.getByRole('button', { name: 'Cancel' }).click()
+  const afterCancel: PublishedTrack = await (await page.request.get(`/api/tracks/${first.slug}`)).json()
+  expect(afterCancel.artworkUrl).toBe(originalArtwork)
+
+  await firstRow.getByRole('button', { name: 'Edit track' }).click()
+  await editor.getByLabel('Track title').fill('Renamed wave')
+  await editor.getByLabel('Genre').fill('Ambient test')
+  await artworkInput.setInputFiles(cover)
+  await editor.getByRole('button', { name: 'Save changes' }).click()
   const renamedRow = page.locator('.manage-tracks > li').filter({ hasText: 'Renamed wave' })
   await expect(renamedRow).toHaveCount(1)
   list = await (await page.request.get('/api/tracks')).json()
   expect(list.find(({ id }) => id === first.id)).toMatchObject({ title: 'Renamed wave', genre: 'Ambient test' })
+  const artworkUrl = list.find(({ id }) => id === first.id)?.artworkUrl
+  expect(artworkUrl).toMatch(/\/artwork-v\d+\.png$/)
+  expect(artworkUrl).not.toBe(originalArtwork)
+  expect(await (await page.request.get(artworkUrl!)).body()).toEqual(png)
 
   await renamedRow.getByRole('button', { name: 'Unpublish track' }).click()
   await expect(renamedRow).toContainText('draft')
   expect((await page.request.get(`/api/tracks/${first.slug}`)).status()).toBe(404)
   expect((await page.request.get(`/media/tracks/${first.id}/audio-v1.mp3`)).status()).toBe(404)
 
+  await renamedRow.getByRole('button', { name: 'Edit track' }).click()
+  await artworkInput.setInputFiles({ ...cover, name: 'draft-cover.png' })
+  await editor.getByRole('button', { name: 'Save changes' }).click()
+  await expect(editor).toBeHidden()
+
   await renamedRow.getByRole('button', { name: 'Publish track' }).click()
   await expect(renamedRow).toContainText('published')
   const republished: PublishedTrack = await (await page.request.get(`/api/tracks/${first.slug}`)).json()
   expect((await page.request.get(republished.audioUrl)).status()).toBe(200)
+  expect(republished.artworkUrl).toMatch(/\/artwork-v\d+\.png$/)
+  expect(republished.artworkUrl).not.toBe(artworkUrl)
+  expect(await (await page.request.get(republished.artworkUrl!)).body()).toEqual(png)
 
   await secondRow.getByRole('button', { name: 'Delete track' }).click()
   await secondRow.getByRole('button', { name: 'Confirm delete' }).click()

@@ -212,9 +212,27 @@ export function createCatalogHandler({ store, media, origin, isAdmin, enqueueUpl
     return 'image/jpeg'
   }
 
-  async function saveTrackStatus(track: TrackRecord, metadata: TrackMetadata) {
+  async function stagedImage(key: string) {
+    const object = await media.head(key)
+    if (!object) throw new CatalogInputError('Image has not reached storage. Retry the upload.', 409)
+    if (object.size > 10_000_000) throw new CatalogInputError('Choose an image up to 10 MB.', 422)
+    const image = detectImage(await media.read(key, object.version, 0, Math.min(16, object.size)))
+    if (!image) throw new CatalogInputError('Images must be JPEG, PNG, or WebP.', 422)
+    return { ...image, version: object.version }
+  }
+
+  async function saveTrackStatus(current: TrackRecord, metadata: TrackMetadata, artworkUploadId?: string) {
+    const track = { ...current }
     const wasPublished = track.status === 'published'
     const becomesPublished = metadata.status === 'published'
+    if (artworkUploadId) {
+      const source = `staging/images/${artworkUploadId}/original`
+      const image = await stagedImage(source)
+      const version = await store.nextImageVersion()
+      const prefix = becomesPublished ? 'public' : 'private'
+      track.artworkKey = `${prefix}/media/tracks/${track.id}/artwork-v${version}.${image.ext}`
+      await media.copy(source, image.version, track.artworkKey, image.contentType)
+    }
     if (becomesPublished && !wasPublished) {
       await media.copy(track.originalKey, '', `public${publicAudioPath(track.id)}`, 'audio/mpeg')
       if (track.artworkKey && track.artworkKey.startsWith('private/')) {
@@ -344,7 +362,13 @@ export function createCatalogHandler({ store, media, origin, isAdmin, enqueueUpl
         if (trackId && method === 'PATCH') {
           const track = await store.getTrackById(trackId)
           if (!track) throw new CatalogInputError('Track not found.', 404)
-          return json(await saveTrackStatus(track, parseTrackMetadata(await readFields(request))))
+          const fields = await readFields(request)
+          const { artworkUploadId } = fields
+          if (artworkUploadId !== undefined &&
+              (typeof artworkUploadId !== 'string' || !/^[a-f0-9-]{36}$/.test(artworkUploadId))) {
+            throw new CatalogInputError('Invalid artwork upload.')
+          }
+          return json(await saveTrackStatus(track, parseTrackMetadata(fields), artworkUploadId))
         }
         if (trackId && method === 'DELETE') {
           const track = await store.getTrackById(trackId)
@@ -363,15 +387,11 @@ export function createCatalogHandler({ store, media, origin, isAdmin, enqueueUpl
         const imageId = /^\/api\/admin\/images\/([a-f0-9-]{36})\/complete$/.exec(path)?.[1]
         if (method === 'POST' && imageId) {
           const purpose = parseImagePurpose(await readFields(request))
-          const object = await media.head(`staging/images/${imageId}/original`)
-          if (!object) throw new CatalogInputError('Image has not reached storage. Retry the upload.', 409)
-          if (object.size > 10_000_000) throw new CatalogInputError('Choose an image up to 10 MB.', 422)
-          const bytes = await media.read(`staging/images/${imageId}/original`, object.version, 0, Math.min(16, object.size))
-          const image = detectImage(bytes)
-          if (!image) throw new CatalogInputError('Images must be JPEG, PNG, or WebP.', 422)
+          const source = `staging/images/${imageId}/original`
+          const image = await stagedImage(source)
           const version = await store.nextImageVersion()
           const key = `public/media/profile/${purpose}-v${version}.${image.ext}`
-          await media.copy(`staging/images/${imageId}/original`, object.version, key, image.contentType)
+          await media.copy(source, image.version, key, image.contentType)
           return json({ url: mediaSummaryUrl(key) })
         }
         if (method === 'POST' && path === '/api/admin/images') {

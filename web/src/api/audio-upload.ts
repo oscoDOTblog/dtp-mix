@@ -62,3 +62,9 @@ export function validateImageFile(file: File) {
   }
   if (file.size < 12 || file.size > maxImageBytes) return 'Choose an image up to 10 MB.'
 }
+
+export function imageContentType(file: File) {
+  if (['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file.type
+  const name = file.name.toLowerCase()
+  return name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
+}

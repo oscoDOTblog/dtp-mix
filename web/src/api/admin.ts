@@ -24,7 +24,8 @@ export const admin = {
   adminSettings: () => request<PublicSiteSettings>('/admin/settings'),
   saveSettings: (settings: PublicSiteSettings) => request<PublicSiteSettings>('/admin/settings', 'PUT', settings),
   tracks: () => request<AdminTrack[]>('/admin/tracks'),
-  updateTrack: (id: string, metadata: TrackMetadata) => request<AdminTrack>(`/admin/tracks/${id}`, 'PATCH', metadata),
+  updateTrack: (id: string, metadata: TrackMetadata, artworkUploadId?: string) =>
+    request<AdminTrack>(`/admin/tracks/${id}`, 'PATCH', { ...metadata, artworkUploadId }),
   deleteTrack: (id: string) => request<{ deleted: true }>(`/admin/tracks/${id}`, 'DELETE'),
   setOrder: (order: string[]) => request<{ ordered: number }>('/admin/tracks/order', 'PUT', { order }),
   grant: (upload: NewUpload, signal: AbortSignal) => request<UploadGrant>('/admin/uploads', 'POST', upload, signal),

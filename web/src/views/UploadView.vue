@@ -4,7 +4,7 @@ import { maxAudioBytes } from '@dtp-mix/shared'
 import type { AdminTrack, TrackMetadata, UploadGrant } from '@dtp-mix/shared'
 import { onUnmounted, reactive, ref } from 'vue'
 import { admin, AdminRequestError } from '../api/admin'
-import { readAudioDuration, sendFile, validateImageFile } from '../api/audio-upload'
+import { imageContentType, readAudioDuration, sendFile, validateImageFile } from '../api/audio-upload'
 import AdminNav from '../components/AdminNav.vue'
 import { useCatalog } from '../stores/catalog'
 
@@ -49,12 +49,6 @@ function chooseArtwork(candidate?: File) {
     return
   }
   artwork.value = candidate
-}
-
-function imageContentType(file: File) {
-  if (['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file.type
-  const name = file.name.toLowerCase()
-  return name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
 }
 
 async function waitForTrack(id: string, signal: AbortSignal) {

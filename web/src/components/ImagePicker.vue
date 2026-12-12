@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Image as ImageIcon, LoaderCircle } from '@lucide/vue'
 import { ref } from 'vue'
-import { validateImageFile } from '../api/audio-upload'
+import { imageContentType, validateImageFile } from '../api/audio-upload'
 
 const props = withDefaults(defineProps<{
   label: string
@@ -24,12 +24,9 @@ async function choose(candidate?: File) {
     error.value = invalid
     return
   }
-  const contentType = ['image/jpeg', 'image/png', 'image/webp'].includes(candidate.type)
-    ? candidate.type
-    : `image/${candidate.name.toLowerCase().endsWith('.png') ? 'png' : candidate.name.toLowerCase().endsWith('.webp') ? 'webp' : 'jpeg'}`
   pending.value = true
   try {
-    const url = await props.upload(candidate, contentType)
+    const url = await props.upload(candidate, imageContentType(candidate))
     ready.value = true
     emit('update:url', url)
   } catch (cause) {

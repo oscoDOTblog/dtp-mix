@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, AudioLines, Eye, EyeOff, Pencil, Plus, Trash2, X } from '@lucide/vue'
+import { ArrowDown, ArrowUp, AudioLines, Eye, EyeOff, Image as ImageIcon, Pencil, Plus, Trash2, X } from '@lucide/vue'
 import type { AdminTrack, TrackMetadata } from '@dtp-mix/shared'
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { admin, AdminRequestError } from '../api/admin'
+import { imageContentType, sendFile, validateImageFile } from '../api/audio-upload'
 import AdminNav from '../components/AdminNav.vue'
 import { formatDuration } from '../format'
 
@@ -13,7 +14,17 @@ const editing = ref<AdminTrack>()
 const editForm = reactive<TrackMetadata>({ title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false })
 const editSaving = ref(false)
 const editError = ref('')
+const editArtwork = ref<File>()
+const artworkPreview = ref('')
 const confirmingDelete = ref('')
+
+watch(editArtwork, (file, _previous, onCleanup) => {
+  artworkPreview.value = file ? URL.createObjectURL(file) : ''
+  if (file) {
+    const url = artworkPreview.value
+    onCleanup(() => URL.revokeObjectURL(url))
+  }
+})
 
 async function load() {
   error.value = ''
@@ -34,7 +45,17 @@ function openEdit(track: AdminTrack) {
 function closeEdit() {
   if (editSaving.value) return
   editing.value = undefined
+  editArtwork.value = undefined
   editError.value = ''
+}
+
+function chooseArtwork(input: HTMLInputElement) {
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const invalid = validateImageFile(file)
+  editError.value = invalid ?? ''
+  if (!invalid) editArtwork.value = file
 }
 
 async function saveEdit() {
@@ -42,10 +63,18 @@ async function saveEdit() {
   editSaving.value = true
   editError.value = ''
   try {
-    const updated = await admin.updateTrack(editing.value.id, { ...editForm })
+    let artworkUploadId: string | undefined
+    const file = editArtwork.value
+    if (file) {
+      const contentType = imageContentType(file)
+      const grant = await admin.imageGrant(file.size, contentType)
+      await sendFile(grant.target, file, contentType, new AbortController().signal, () => undefined)
+      artworkUploadId = grant.id
+    }
+    const updated = await admin.updateTrack(editing.value.id, { ...editForm }, artworkUploadId)
     tracks.value = tracks.value?.map((track) => track.id === updated.id ? updated : track)
     editing.value = undefined
-    editError.value = ''
+    editArtwork.value = undefined
   } catch (cause) {
     editError.value = cause instanceof Error ? cause.message : 'The track could not be saved.'
   } finally {
@@ -170,6 +199,22 @@ async function removeTrack(track: AdminTrack) {
             <label>Visibility
               <select v-model="editForm.status"><option value="draft">Draft</option><option value="published">Public</option></select>
             </label>
+            <div class="image-picker manage-fields__full">
+              <span class="image-picker__preview" aria-hidden="true">
+                <img v-if="artworkPreview || editing.artworkUrl" :src="artworkPreview || editing.artworkUrl" alt="" />
+                <ImageIcon v-else :size="22" />
+              </span>
+              <div class="image-picker__body">
+                <label class="button button--secondary image-picker__button">
+                  <ImageIcon :size="16" /> Change cover artwork
+                  <input
+                    type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    @change="chooseArtwork($event.target as HTMLInputElement)"
+                  />
+                </label>
+                <p class="image-picker__status" role="status">{{ editArtwork?.name ?? 'JPEG, PNG, or WebP up to 10 MB.' }}</p>
+              </div>
+            </div>
             <label class="manage-fields__full">Description <textarea v-model="editForm.description" rows="4" maxlength="3500"></textarea></label>
             <label class="field-check"><input v-model="editForm.allowDownload" type="checkbox" /> Allow downloads</label>
           </fieldset>
