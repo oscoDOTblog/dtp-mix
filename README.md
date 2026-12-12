@@ -32,7 +32,7 @@ printf '%s' "$password" | npm run --silent hash-password -w api
 unset password
 ```
 
-Run `npm run dev:api` alongside `VITE_API_BASE=/api npm run dev` and visit [localhost:5173/login](http://localhost:5173/login). If you use a different frontend address, set `DTP_MIX_ORIGIN` to its exact origin. The local API stores catalog records and sessions in memory and audio in a temporary directory. It is for development only; restarting it resets the catalog.
+Run `npm run dev:api` alongside `VITE_API_BASE=/api npm run dev` and visit [localhost:5173/login](http://localhost:5173/login). If you use a different frontend address, set `DTP_MIX_ORIGIN` to its exact origin. The local API saves the catalog, uploaded media, and admin sessions to `api/.local-data/` (git-ignored), so uploads survive restarts and code changes. Delete that folder to start fresh, or set `DTP_MIX_DATA_DIR` to use a different location. The e2e tests set `DTP_MIX_EPHEMERAL=1` and never touch it. It is for development only.
 
 Once signed in, `/settings` edits the artist profile and site appearance, `/upload` sends MP3 audio to storage, and `/library` manages drafts and releases. Choose **Public** on upload to publish a track immediately; **Draft** keeps the audio private.
 

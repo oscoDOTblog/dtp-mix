@@ -1,15 +1,28 @@
 import type { ArtistProfile, PublicSiteSettings } from '@dtp-mix/shared'
 import { trackOrder } from './catalog.js'
-import type { ArtworkUpload, CatalogStore, TrackRecord, UploadRecord } from './catalog.js'
+import type { CatalogStore, TrackRecord, UploadRecord } from './catalog.js'
+import { jsonSnapshot } from './local-persist.js'
 
-export function createLocalCatalog(): CatalogStore {
-  let profile: ArtistProfile | undefined
-  let settings: PublicSiteSettings | undefined
-  const tracks = new Map<string, TrackRecord>()
-  const tracksById = new Map<string, TrackRecord>()
-  const uploads = new Map<string, UploadRecord>()
-  let imageVersion = 0
-  return {
+interface Snapshot {
+  profile?: ArtistProfile
+  settings?: PublicSiteSettings
+  tracks: TrackRecord[]
+  uploads: UploadRecord[]
+  imageVersion: number
+}
+
+/** In-memory catalog, optionally persisted to a JSON file between restarts. */
+export function createLocalCatalog(file?: string): CatalogStore {
+  const snapshot = jsonSnapshot<Snapshot>(file, { tracks: [], uploads: [], imageVersion: 0 })
+  let profile = snapshot.initial.profile
+  let settings = snapshot.initial.settings
+  const tracks = new Map(snapshot.initial.tracks.map((track) => [track.slug, track]))
+  const tracksById = new Map(snapshot.initial.tracks.map((track) => [track.id, track]))
+  const uploads = new Map(snapshot.initial.uploads.map((upload) => [upload.id, upload]))
+  let imageVersion = snapshot.initial.imageVersion
+
+  const save = () => snapshot.save({ profile, settings, tracks: [...tracksById.values()], uploads: [...uploads.values()], imageVersion })
+  const store: CatalogStore = {
     async getProfile() { return profile },
     async saveProfile(value) { profile = value },
     async getSettings() { return settings },
@@ -73,4 +86,16 @@ export function createLocalCatalog(): CatalogStore {
       return true
     },
   }
+  if (!file) return store
+  // Persist after every call; reads are cheap to snapshot and this keeps the wrapper trivial.
+  const methods = store as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>
+  for (const name of Object.keys(methods)) {
+    const method = methods[name]
+    methods[name] = async (...args) => {
+      const result = await method(...args)
+      if (!/^(get|list)/.test(name)) save()
+      return result
+    }
+  }
+  return store
 }

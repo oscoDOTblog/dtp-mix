@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { createReadStream, createWriteStream, rmSync } from 'node:fs'
+import { createReadStream, createWriteStream, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { mkdtemp, open, unlink } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { jsonSnapshot } from './local-persist.js'
 import { grantSeconds } from './media.js'
 import type { MediaStore, StoredAudio } from './media.js'
 
@@ -20,12 +21,40 @@ function byteRange(header: string | undefined, size: number) {
   if (Number.isSafeInteger(start) && start >= 0 && start <= end) return { start, end, partial: true }
 }
 
-export async function createLocalMedia() {
-  const folder = await mkdtemp(join(tmpdir(), 'dtp-mix-media-'))
-  process.once('exit', () => rmSync(folder, { recursive: true, force: true }))
+interface MediaIndex {
+  versions: { version: string; size: number; contentType: string }[]
+  objects: Record<string, string>
+}
+
+/**
+ * Local stand-in for S3. With `persistDir`, files and the key index survive
+ * restarts; without it, a temp folder is used and removed on exit (tests).
+ */
+export async function createLocalMedia(persistDir?: string) {
+  let folder: string
+  if (persistDir) {
+    folder = join(persistDir, 'files')
+    mkdirSync(folder, { recursive: true })
+  } else {
+    folder = await mkdtemp(join(tmpdir(), 'dtp-mix-media-'))
+    process.once('exit', () => rmSync(folder, { recursive: true, force: true }))
+  }
+  const index = jsonSnapshot<MediaIndex>(persistDir && join(persistDir, 'index.json'), { versions: [], objects: {} })
   const grants = new Map<string, { key: string; bytes: number; until: number }>()
   const versions = new Map<string, LocalAudio>()
   const objects = new Map<string, LocalAudio>()
+  for (const entry of index.initial.versions) {
+    const path = join(folder, entry.version)
+    if (existsSync(path)) versions.set(entry.version, { ...entry, path })
+  }
+  for (const [key, version] of Object.entries(index.initial.objects)) {
+    const object = versions.get(version)
+    if (object) objects.set(key, object)
+  }
+  const save = () => index.save({
+    versions: [...versions.values()].map(({ version, size, contentType }) => ({ version, size, contentType })),
+    objects: Object.fromEntries([...objects].map(([key, object]) => [key, object.version])),
+  })
 
   const store: MediaStore = {
     async grant(key, bytes) {
@@ -51,15 +80,21 @@ export async function createLocalMedia() {
       if (!object) throw new Error('Local media version is unavailable')
       objects.set(destination, object)
       object.contentType = contentType
+      save()
     },
     async put(key, bytes, contentType) {
       const version = randomUUID()
       const path = join(folder, version)
       await writeFile(path, bytes)
-      versions.set(version, { version, path, size: bytes.length, contentType })
-      objects.set(key, { version, path, size: bytes.length, contentType })
+      const object = { version, path, size: bytes.length, contentType }
+      versions.set(version, object)
+      objects.set(key, object)
+      save()
     },
-    async remove(key) { objects.delete(key) },
+    async remove(key) {
+      objects.delete(key)
+      save()
+    },
     async invalidate() {},
   }
 
@@ -96,6 +131,7 @@ export async function createLocalMedia() {
       const object = { version, path, size, contentType }
       versions.set(version, object)
       objects.set(grant.key, object)
+      save()
       outgoing.writeHead(204).end()
     } catch (error) {
       await unlink(path).catch(() => undefined)

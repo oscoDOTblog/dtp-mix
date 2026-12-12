@@ -1,15 +1,26 @@
 import { createServer } from 'node:http'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createAuthHandler } from './auth.js'
 import type { AuthStore } from './auth.js'
 import { createCatalogHandler } from './catalog.js'
 import { maxCatalogBodyBytes } from './catalog-input.js'
 import { createLocalCatalog } from './local-catalog.js'
 import { createLocalMedia } from './local-media.js'
+import { jsonSnapshot } from './local-persist.js'
 
-const sessions = new Map<string, number>()
-const attempts = new Map<string, { count: number; expiresAt: number }>()
 const origin = new URL(process.env.DTP_MIX_ORIGIN ?? 'http://localhost:5173').origin
 const port = Number(process.env.DTP_MIX_API_PORT ?? 4180)
+// Local data survives restarts in api/.local-data (git-ignored); delete it to reset.
+// DTP_MIX_EPHEMERAL=1 keeps everything in memory/temp (used by the e2e tests).
+const dataDir = process.env.DTP_MIX_EPHEMERAL === '1'
+  ? undefined
+  : resolve(process.env.DTP_MIX_DATA_DIR ?? fileURLToPath(new URL('../.local-data', import.meta.url)))
+
+const sessionFile = jsonSnapshot<[string, number][]>(dataDir && join(dataDir, 'sessions.json'), [])
+const sessions = new Map<string, number>(sessionFile.initial)
+const saveSessions = () => sessionFile.save([...sessions])
+const attempts = new Map<string, { count: number; expiresAt: number }>()
 
 const store: AuthStore = {
   async recordLoginAttempt(key, windowEnd) {
@@ -18,9 +29,9 @@ const store: AuthStore = {
     attempts.set(recordKey, { count, expiresAt: windowEnd })
     return count
   },
-  async createSession(tokenHash, expiresAt) { sessions.set(tokenHash, expiresAt) },
+  async createSession(tokenHash, expiresAt) { sessions.set(tokenHash, expiresAt); saveSessions() },
   async getSessionExpiration(tokenHash) { return sessions.get(tokenHash) },
-  async deleteSession(tokenHash) { sessions.delete(tokenHash) },
+  async deleteSession(tokenHash) { sessions.delete(tokenHash); saveSessions() },
 }
 
 setInterval(() => {
@@ -35,9 +46,9 @@ const auth = createAuthHandler({
   secure: false,
   async getPasswordHash() { return process.env.DTP_MIX_ADMIN_PASSWORD_HASH },
 })
-const media = await createLocalMedia()
+const media = await createLocalMedia(dataDir && join(dataDir, 'media'))
 const catalog = createCatalogHandler({
-  store: createLocalCatalog(), media: media.store, origin, isAdmin: auth.isAdmin,
+  store: createLocalCatalog(dataDir && join(dataDir, 'catalog.json')), media: media.store, origin, isAdmin: auth.isAdmin,
   async enqueueUpload(id): Promise<void> {
     setImmediate(() => { void catalog.finalize(id).catch(console.error) })
   },

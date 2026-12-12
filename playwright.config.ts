@@ -14,6 +14,7 @@ export default defineConfig({
       command: 'npm run dev -w api',
       env: {
         DTP_MIX_API_PORT: '4181',
+        DTP_MIX_EPHEMERAL: '1',
         DTP_MIX_ORIGIN: baseURL,
         DTP_MIX_ADMIN_PASSWORD_HASH: `scrypt:${testSalt.toString('hex')}:${testHash.toString('hex')}`,
       },
