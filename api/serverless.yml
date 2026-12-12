@@ -21,7 +21,7 @@ stages:
 provider:
   name: aws
   runtime: nodejs22.x
-  region: ${env:AWS_REGION, 'us-east-1'}
+  region: ${env:AWS_REGION, 'us-east-2'}
   logRetentionInDays: 14
   stackParameters:
     - ParameterKey: SiteDomain
@@ -53,7 +53,7 @@ provider:
           Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject, s3:DeleteObject]
           Resource: !Sub '${MediaBucket.Arn}/staging/*'
         - Effect: Allow
-          Action: [s3:PutObject, s3:DeleteObject]
+          Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
           Resource: !Sub '${MediaBucket.Arn}/private/*'
         - Effect: Allow
           Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject, s3:DeleteObject]
@@ -73,6 +73,7 @@ provider:
 package:
   patterns:
     - '!.env*'
+    - '!.local-data/**'
 
 functions:
   auth:

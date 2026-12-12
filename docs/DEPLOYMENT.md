@@ -12,7 +12,7 @@ Staging and private originals have no CloudFront read grant. Staging objects exp
 
 ## First deployment
 
-1. Install the AWS CLI and `npm ci`. Select the AWS profile/account and region for this stage. `AWS_REGION` defaults to `us-east-1`; keep an existing stage in its original region.
+1. Install the AWS CLI and `npm ci`. Select the AWS profile/account and region for this stage. `AWS_REGION` defaults to `us-east-2` (Ohio); keep an existing stage in its original region.
 2. Generate an admin password hash with `npm run --silent hash-password -w api` (see the [local sign-in instructions](../README.md#admin-sign-in-locally)). In the deployment region, create a Parameter Store `SecureString` at `/dtp-mix/dev/admin-password-hash` or `/dtp-mix/prod/admin-password-hash`, using the default AWS-managed SSM key. Store the hash as its value. To use another path, set `DTP_MIX_PASSWORD_PARAMETER`.
 3. Authenticate Serverless Framework v4 locally or set a `SERVERLESS_ACCESS_KEY` or `SERVERLESS_LICENSE_KEY`. Use AWS credentials authorized to deploy the stack and write the website and demo assets.
 4. Run:

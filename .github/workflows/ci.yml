@@ -40,7 +40,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-2' }}
       DTP_MIX_PASSWORD_PARAMETER: ${{ vars.DTP_MIX_PASSWORD_PARAMETER }}
       DTP_MIX_SITE_DOMAIN: ${{ vars.DTP_MIX_SITE_DOMAIN }}
       DTP_MIX_CERTIFICATE_ARN: ${{ vars.DTP_MIX_CERTIFICATE_ARN }}

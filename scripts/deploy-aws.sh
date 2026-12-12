@@ -9,7 +9,7 @@ if [[ "$stage" != dev && "$stage" != prod ]]; then
   exit 2
 fi
 
-export AWS_REGION=${AWS_REGION:-us-east-1}
+export AWS_REGION=${AWS_REGION:-us-east-2}
 export AWS_PAGER=''
 password_parameter=${DTP_MIX_PASSWORD_PARAMETER:-/dtp-mix/$stage/admin-password-hash}
 domain=${DTP_MIX_SITE_DOMAIN:-}
