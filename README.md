@@ -34,7 +34,11 @@ unset password
 
 Run `npm run dev:api` alongside `VITE_API_BASE=/api npm run dev` and visit [localhost:5173/login](http://localhost:5173/login). If you use a different frontend address, set `DTP_MIX_ORIGIN` to its exact origin. The local API stores catalog records and sessions in memory and audio in a temporary directory. It is for development only; restarting it resets the catalog.
 
-Once signed in, `/settings` edits the artist profile and site appearance, `/upload` sends MP3 audio to storage, and `/library` lists drafts and releases. Choose **Public** on upload to publish a track immediately; **Draft** keeps the audio private.
+Once signed in, `/settings` edits the artist profile and site appearance, `/upload` sends MP3 audio to storage, and `/library` manages drafts and releases. Choose **Public** on upload to publish a track immediately; **Draft** keeps the audio private.
+
+- **Settings**: the artist name, location, biography, artist links, and a profile picture and banner you upload from your device (JPEG, PNG, or WebP up to 10 MB). Saving applies them to the public artist page.
+- **Upload**: the MP3 plus optional cover artwork, title, genre, type (DJ mix or single), description, visibility, and download permission. A background worker then verifies the audio and generates a waveform from the decoded MP3, so track pages show peaks shortly after saving.
+- **Library**: edit track details in a modal, reorder with the arrow buttons, publish or unpublish with the eye toggle, and delete after a second confirmation click. Slug URLs stay fixed after creation so shared links never break.
 
 ## Public catalog API
 
@@ -44,4 +48,4 @@ Copy `web/.env.example` to `web/.env.local` and set `VITE_API_BASE=/api` (or a f
 
 The AWS stack serves the live catalog and admin tools over HTTPS from private S3 buckets, CloudFront, API Gateway, Lambda, and DynamoDB. See [AWS deployment](docs/DEPLOYMENT.md) for account setup, manual deployment, and GitHub Actions.
 
-Uploaded tracks stream the original MP3. Automatic waveform generation, artwork uploads, and post-upload editing, reordering, unpublishing, and deletion are still to come.
+Uploaded tracks stream the original MP3. Waveforms are generated automatically from the decoded audio during upload processing. Post-upload editing, reordering, publish/unpublish, and deletion are in; the remaining V1 items are AWS deployment against a live account.
