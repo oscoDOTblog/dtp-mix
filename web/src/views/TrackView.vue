@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ArrowLeft, AudioLines, Download, Link2, Pause, Play } from '@lucide/vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { PublishedTrack } from '@dtp-mix/shared'
 import { catalog, CatalogError } from '../api/catalog'
 import Waveform from '../components/Waveform.vue'
 import { formatDate, formatDuration } from '../format'
+import { useTrackShare } from '../composables/useTrackShare'
 import { useCatalog } from '../stores/catalog'
 import { usePlayer } from '../stores/player'
 
@@ -17,17 +18,13 @@ const state = ref<'loading' | 'ready' | 'missing' | 'error'>('loading')
 const retry = ref(0)
 const active = computed(() => !!track.value && player.currentTrack?.id === track.value.id)
 const playing = computed(() => active.value && player.isPlaying)
-const sharingMessage = ref('')
-const manualLink = ref('')
-const linkInput = ref<HTMLInputElement>()
+const { shareTrack, sharingMessage, manualLink, linkInput } = useTrackShare(() => track.value)
 
 watch([() => props.slug, retry], async ([slug], _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   state.value = 'loading'
   track.value = undefined
-  sharingMessage.value = ''
-  manualLink.value = ''
   try {
     const result = await catalog.track(slug, controller.signal)
     if (controller.signal.aborted) return
@@ -40,31 +37,6 @@ watch([() => props.slug, retry], async ([slug], _, onCleanup) => {
   }
 }, { immediate: true })
 
-async function shareTrack() {
-  const current = track.value
-  if (!current) return
-  const url = new URL(location.pathname, location.origin).href
-  sharingMessage.value = ''
-  manualLink.value = ''
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: current.title, url })
-      return
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(url)
-    if (track.value === current) sharingMessage.value = 'Link copied'
-  } catch {
-    if (track.value !== current) return
-    manualLink.value = url
-    await nextTick()
-    linkInput.value?.focus()
-    linkInput.value?.select()
-  }
-}
 </script>
 
 <template>

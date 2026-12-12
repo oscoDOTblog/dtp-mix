@@ -71,7 +71,7 @@ const links = computed(() => (catalog.profile?.links ?? []).filter(({ url }) => 
     </div>
     <p v-else-if="!catalog.tracks.length" class="archive__status">No tracks have been published yet.</p>
     <ol v-else class="track-list">
-      <TrackRow v-for="(track, index) in catalog.tracks" :key="track.id" :track="track" :index="index" />
+      <TrackRow v-for="track in catalog.tracks" :key="track.id" :track="track" />
     </ol>
     <footer v-if="isDemo" class="archive__footer mono"><span>Demo catalog · Original audio sketches</span><span>DTP / MIX</span></footer>
   </section>
