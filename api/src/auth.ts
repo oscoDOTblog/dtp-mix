@@ -24,7 +24,7 @@ function hash(value: string) {
   return createHash('sha256').update(value).digest('hex')
 }
 
-function json(body: object, status = 200, headers?: HeadersInit) {
+export function json(body: object, status = 200, headers?: HeadersInit) {
   const responseHeaders = new Headers(headers)
   responseHeaders.set('Cache-Control', 'no-store')
   return Response.json(body, { status, headers: responseHeaders })
@@ -44,13 +44,17 @@ export function createAuthHandler({ store, origin, secure, getPasswordHash }: Au
     return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? hash(token) : undefined
   }
 
-  return async function auth(request: Request, sourceIp: string) {
+  async function isAdmin(request: Request) {
+    const existing = readSession(request)
+    const expiresAt = existing ? await store.getSessionExpiration(existing) : undefined
+    return typeof expiresAt === 'number' && expiresAt > Math.floor(Date.now() / 1000)
+  }
+
+  async function handle(request: Request, sourceIp: string) {
     const route = `${request.method} ${new URL(request.url).pathname}`
     const now = Math.floor(Date.now() / 1000)
     if (route === 'GET /api/auth/session') {
-      const existing = readSession(request)
-      const expiresAt = existing ? await store.getSessionExpiration(existing) : undefined
-      if (!expiresAt || expiresAt <= now) return json({ authenticated: false }, 401)
+      if (!await isAdmin(request)) return json({ authenticated: false }, 401)
       return json({ authenticated: true })
     }
     if (route !== 'POST /api/auth/login' && route !== 'POST /api/auth/logout') {
@@ -94,4 +98,6 @@ export function createAuthHandler({ store, origin, secure, getPasswordHash }: Au
     await store.createSession(hash(token), now + sessionLifetime)
     return json({ authenticated: true }, 200, { 'Set-Cookie': cookie(token, sessionLifetime) })
   }
+
+  return { handle, isAdmin }
 }

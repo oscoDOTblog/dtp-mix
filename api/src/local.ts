@@ -1,6 +1,10 @@
 import { createServer } from 'node:http'
-import { createAuthHandler, maxAuthBodyBytes } from './auth.js'
+import { createAuthHandler } from './auth.js'
 import type { AuthStore } from './auth.js'
+import { createCatalogHandler } from './catalog.js'
+import { maxCatalogBodyBytes } from './catalog-input.js'
+import { createLocalCatalog } from './local-catalog.js'
+import { createLocalMedia } from './local-media.js'
 
 const sessions = new Map<string, number>()
 const attempts = new Map<string, { count: number; expiresAt: number }>()
@@ -31,14 +35,27 @@ const auth = createAuthHandler({
   secure: false,
   async getPasswordHash() { return process.env.DTP_MIX_ADMIN_PASSWORD_HASH },
 })
+const media = await createLocalMedia()
+const catalog = createCatalogHandler({
+  store: createLocalCatalog(), media: media.store, origin, isAdmin: auth.isAdmin,
+  async enqueueUpload(id): Promise<void> {
+    setImmediate(() => { void catalog.finalize(id).catch(console.error) })
+  },
+})
 
 createServer(async (incoming, outgoing) => {
   try {
+    const url = new URL(incoming.url ?? '/', 'http://localhost')
+    const upload = /^\/__local\/upload\/([a-f0-9-]+)$/.exec(url.pathname)
+    if (incoming.method === 'PUT' && upload) return await media.put(upload[1], incoming, outgoing)
+    if ((incoming.method === 'GET' || incoming.method === 'HEAD') && url.pathname.startsWith('/media/')) {
+      return await media.serve(url.pathname, incoming, outgoing)
+    }
     const chunks: Buffer[] = []
     let bytes = 0
     for await (const chunk of incoming.iterator({ destroyOnReturn: false })) {
       bytes += chunk.length
-      if (bytes > maxAuthBodyBytes) {
+      if (bytes > maxCatalogBodyBytes) {
         incoming.resume()
         outgoing.writeHead(413, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
         outgoing.end(JSON.stringify({ message: 'Request is too large.' }))
@@ -50,16 +67,24 @@ createServer(async (incoming, outgoing) => {
     for (const [name, value] of Object.entries(incoming.headers)) {
       if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value)
     }
-    const response = await auth(new Request(`http://localhost${incoming.url}`, {
+    const request = new Request(url, {
       method: incoming.method,
       headers,
       body: bytes ? Buffer.concat(chunks).toString('utf8') : undefined,
-    }), incoming.socket.remoteAddress ?? 'local')
+    })
+    const response = url.pathname.startsWith('/api/auth/')
+      ? await auth.handle(request, incoming.socket.remoteAddress ?? 'local')
+      : await catalog.handle(request)
     outgoing.writeHead(response.status, Object.fromEntries(response.headers))
     outgoing.end(await response.text())
   } catch (error) {
+    if (outgoing.destroyed) return
+    if (outgoing.headersSent) {
+      outgoing.destroy()
+      return
+    }
     console.error(error)
     outgoing.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-    outgoing.end(JSON.stringify({ message: 'Admin service unavailable.' }))
+    outgoing.end(JSON.stringify({ message: 'DTP Mix API unavailable.' }))
   }
 }).listen(port, '127.0.0.1', () => console.log(`Admin API listening at http://127.0.0.1:${port}`))

@@ -36,3 +36,56 @@ export interface PublicSiteSettings {
   showGenre: boolean
   showUploadDate: boolean
 }
+
+export const maxAudioBytes = 500_000_000
+
+export interface TrackMetadata {
+  title: string
+  genre: string
+  description: string
+  type: 'mix' | 'single'
+  status: 'draft' | 'published'
+  allowDownload: boolean
+}
+
+export interface NewUpload extends TrackMetadata {
+  fileSizeBytes: number
+  durationSeconds?: number
+}
+
+export interface AdminTrack extends TrackMetadata {
+  id: string
+  slug: string
+  artist: string
+  createdAt: string
+  fileSizeBytes: number
+  durationSeconds: number
+  publishedAt?: string
+}
+
+export interface UploadGrant {
+  id: string
+  target:
+    | { method: 'POST'; url: string; fields: Record<string, string> }
+    | { method: 'PUT'; url: string }
+}
+
+export type UploadProgress =
+  | { state: 'processing' }
+  | { state: 'complete'; track: AdminTrack }
+
+export const defaultProfile: ArtistProfile = {
+  artistName: 'OSCO',
+  location: 'Oakland, California',
+  bio: 'House music, DJ sets, and underground sounds.',
+  bannerImageUrl: '/demo/banner.svg',
+  links: [{ label: 'Website', url: 'https://osco.blog/' }],
+}
+
+export const defaultSettings: PublicSiteSettings = {
+  siteTitle: 'OSCO · DTP Mix',
+  siteDescription: 'OSCO — house music, DJ sets, and underground sounds.',
+  theme: 'dark',
+  showGenre: true,
+  showUploadDate: true,
+}

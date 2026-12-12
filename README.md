@@ -32,14 +32,16 @@ printf '%s' "$password" | npm run --silent hash-password -w api
 unset password
 ```
 
-Run `npm run dev:api` alongside `npm run dev` and visit [localhost:5173/login](http://localhost:5173/login). If you use a different frontend address, set `DTP_MIX_ORIGIN` to its exact origin. The local API stores sessions in memory and forgets them when restarted. `/settings` checks the session before opening and supports sign-out.
+Run `npm run dev:api` alongside `VITE_API_BASE=/api npm run dev` and visit [localhost:5173/login](http://localhost:5173/login). If you use a different frontend address, set `DTP_MIX_ORIGIN` to its exact origin. The local API stores catalog records and sessions in memory and audio in a temporary directory. It is for development only; restarting it resets the catalog.
 
-## Connect a public catalog
+Once signed in, `/settings` edits the artist profile and site appearance, `/upload` sends MP3 audio to storage, and `/library` lists drafts and releases. Choose **Public** on upload to publish a track immediately; **Draft** keeps the audio private.
+
+## Public catalog API
 
 Copy `web/.env.example` to `web/.env.local` and set `VITE_API_BASE=/api` (or a full catalog API base URL). The frontend expects JSON from `GET /profile`, `/settings/public`, `/tracks`, and `/tracks/:slug`, with shapes defined in `packages/shared/src/index.ts`. The track list is returned in display order. A `404` on the track endpoint means the track is unavailable publicly. The waveform URL is optional and returns a JSON array of normalized amplitudes (0–1). Audio files should be served with HTTP range support. For a cross-origin API or waveform file, configure CORS for the site origin.
 
-Deploy the contents of `web/dist` to a static host. Configure client-side route fallback to `index.html` for `/track/*` and other SPA paths, leaving asset and API responses intact.
+## Deploy to AWS
 
-`api/serverless.yml` defines the auth Lambda, HTTP API routes, and DynamoDB session table. It takes a `siteOrigin` parameter (the exact public HTTPS origin) and a `passwordParameter` parameter (the absolute path to an SSM `SecureString` holding the scrypt hash). Forward `/api/auth/*` to the HTTP API on the same public site origin with caching disabled, preserving `Origin`, `Cookie`, and `Set-Cookie`. Production cookies are HTTP-only, secure, and valid for seven days; DynamoDB stores token hashes and expires them with TTL.
+The AWS stack serves the live catalog and admin tools over HTTPS from private S3 buckets, CloudFront, API Gateway, Lambda, and DynamoDB. See [AWS deployment](docs/DEPLOYMENT.md) for account setup, manual deployment, and GitHub Actions.
 
-Profile and library editing, direct S3 uploads, automated waveform processing, and the rest of the AWS hosting stack are subsequent V1 milestones.
+Uploaded tracks stream the original MP3. Automatic waveform generation, artwork uploads, and post-upload editing, reordering, unpublishing, and deletion are still to come.

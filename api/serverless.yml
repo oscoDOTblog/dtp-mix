@@ -1,22 +1,71 @@
 service: dtp-mix
-frameworkVersion: '4'
+frameworkVersion: '4.49.0'
+configValidationMode: error
+
+build:
+  esbuild:
+    bundle: true
+    # Bundle the POST policy signer; the runtime provides the other SDK clients.
+    external:
+      - '@aws-sdk/*'
+      - '!@aws-sdk/s3-presigned-post'
+
+stages:
+  default:
+    params:
+      siteDomain: ''
+      certificateArn: ''
+      budgetEmail: ''
+      passwordParameter: /dtp-mix/${sls:stage}/admin-password-hash
 
 provider:
   name: aws
   runtime: nodejs22.x
+  region: ${env:AWS_REGION, 'us-east-1'}
+  logRetentionInDays: 14
+  stackParameters:
+    - ParameterKey: SiteDomain
+      ParameterValue: ${param:siteDomain}
+    - ParameterKey: SiteCertificateArn
+      ParameterValue: ${param:certificateArn}
+    - ParameterKey: BudgetEmail
+      ParameterValue: ${param:budgetEmail}
   environment:
-    DTP_MIX_ORIGIN: ${param:siteOrigin}
+    DTP_MIX_ORIGIN: !If
+      - HasSiteDomain
+      - !Sub 'https://${SiteDomain}'
+      - !Sub 'https://${SiteDistribution.DomainName}'
     DTP_MIX_PASSWORD_PARAMETER: ${param:passwordParameter}
     DTP_MIX_TABLE: !Ref MixTable
+    DTP_MIX_MEDIA_BUCKET: !Ref MediaBucket
+    DTP_MIX_UPLOAD_QUEUE: !Ref UploadQueue
   iam:
     role:
       statements:
         - Effect: Allow
-          Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem]
+          Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem, dynamodb:Query]
           Resource: !GetAtt MixTable.Arn
+          Condition:
+            ForAllValues:StringLike:
+              dynamodb:LeadingKeys: ['SESSION#*', 'RATE#*', 'SITE', 'TRACKS', 'SLUG#*', 'UPLOAD#*']
+        - Effect: Allow
+          Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject]
+          Resource: !Sub '${MediaBucket.Arn}/staging/*'
+        - Effect: Allow
+          Action: s3:PutObject
+          Resource:
+            - !Sub '${MediaBucket.Arn}/private/tracks/*'
+            - !Sub '${MediaBucket.Arn}/public/media/tracks/*'
+        - Effect: Allow
+          Action: sqs:SendMessage
+          Resource: !GetAtt UploadQueue.Arn
         - Effect: Allow
           Action: ssm:GetParameter
-          Resource: arn:aws:ssm:${aws:region}:${aws:accountId}:parameter${param:passwordParameter}
+          Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${param:passwordParameter}'
+
+package:
+  patterns:
+    - '!.env*'
 
 functions:
   auth:
@@ -25,20 +74,30 @@ functions:
       - httpApi: 'POST /api/auth/login'
       - httpApi: 'POST /api/auth/logout'
       - httpApi: 'GET /api/auth/session'
+      - httpApi: 'GET /api/profile'
+      - httpApi: 'GET /api/settings/public'
+      - httpApi: 'GET /api/tracks'
+      - httpApi: 'GET /api/tracks/{slug}'
+      - httpApi: 'PUT /api/admin/profile'
+      - httpApi: 'PUT /api/admin/settings'
+      - httpApi: 'GET /api/admin/tracks'
+      - httpApi: 'GET /api/admin/profile'
+      - httpApi: 'GET /api/admin/settings'
+      - httpApi: 'POST /api/admin/uploads'
+      - httpApi: 'GET /api/admin/uploads/{id}'
+      - httpApi: 'POST /api/admin/uploads/{id}/complete'
+      - httpApi: 'POST /api/admin/uploads/{id}/cancel'
+  processUpload:
+    handler: src/lambda.processUpload
+    timeout: 300
+    events:
+      - sqs:
+          arn: !GetAtt UploadQueue.Arn
+          batchSize: 1
 
 resources:
-  Resources:
-    MixTable:
-      Type: AWS::DynamoDB::Table
-      Properties:
-        TableName: dtp-mix-${sls:stage}
-        BillingMode: PAY_PER_REQUEST
-        AttributeDefinitions:
-          - { AttributeName: PK, AttributeType: S }
-          - { AttributeName: SK, AttributeType: S }
-        KeySchema:
-          - { AttributeName: PK, KeyType: HASH }
-          - { AttributeName: SK, KeyType: RANGE }
-        TimeToLiveSpecification:
-          AttributeName: expiresAt
-          Enabled: true
+  - ${file(../infrastructure/database.yml)}
+  - ${file(../infrastructure/storage.yml)}
+  - ${file(../infrastructure/cloudfront.yml)}
+  - ${file(../infrastructure/budget.yml)}
+  - ${file(../infrastructure/uploads.yml)}

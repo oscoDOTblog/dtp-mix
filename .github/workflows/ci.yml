@@ -1,0 +1,71 @@
+name: DTP Mix
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: bash -n scripts/deploy-aws.sh && bash -n scripts/smoke-aws.sh
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
+  deploy:
+    needs: checks
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && vars.DTP_MIX_AWS_DEV_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && vars.DTP_MIX_AWS_PROD_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'development' }}
+    concurrency:
+      group: dtp-mix-aws-${{ github.event_name == 'workflow_dispatch' && 'prod' || 'dev' }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      DTP_MIX_PASSWORD_PARAMETER: ${{ vars.DTP_MIX_PASSWORD_PARAMETER }}
+      DTP_MIX_SITE_DOMAIN: ${{ vars.DTP_MIX_SITE_DOMAIN }}
+      DTP_MIX_CERTIFICATE_ARN: ${{ vars.DTP_MIX_CERTIFICATE_ARN }}
+      DTP_MIX_BUDGET_EMAIL: ${{ vars.DTP_MIX_BUDGET_EMAIL }}
+      SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
+      SERVERLESS_LICENSE_KEY: ${{ secrets.SERVERLESS_LICENSE_KEY }}
+      DTP_MIX_STAGE: ${{ github.event_name == 'workflow_dispatch' && 'prod' || 'dev' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Validate the generated CloudFormation template
+        run: |
+          npm exec -w api -- serverless package --stage "$DTP_MIX_STAGE"
+          python3 -m venv "$RUNNER_TEMP/cfn-lint"
+          "$RUNNER_TEMP/cfn-lint/bin/pip" install cfn-lint==1.63.0
+          # Check the optional ACM branch with a well-formed ARN; generated routes have redundant DependsOn entries.
+          "$RUNNER_TEMP/cfn-lint/bin/cfn-lint" -r "$AWS_REGION" -i W3005 \
+            -t api/.serverless/cloudformation-template-update-stack.json \
+            --parameters 'SiteCertificateArn=arn:aws:acm:us-east-1:111122223333:certificate/12345678-1234-1234-1234-123456789abc'
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: npm run deploy:aws -- "$DTP_MIX_STAGE"

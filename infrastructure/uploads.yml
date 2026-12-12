@@ -1,0 +1,18 @@
+Resources:
+  FailedUploads:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${AWS::StackName}-failed-uploads.fifo'
+      FifoQueue: true
+      MessageRetentionPeriod: 604800
+      SqsManagedSseEnabled: true
+  UploadQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${AWS::StackName}-uploads.fifo'
+      FifoQueue: true
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 1800
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FailedUploads.Arn
+        maxReceiveCount: 3

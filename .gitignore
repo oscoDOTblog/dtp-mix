@@ -4,4 +4,5 @@ dist/
 .env
 playwright-report/
 test-results/
+.serverless/
 .DS_Store

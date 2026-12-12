@@ -1,0 +1,166 @@
+<script setup lang="ts">
+import { Upload } from '@lucide/vue'
+import { maxAudioBytes } from '@dtp-mix/shared'
+import type { AdminTrack, TrackMetadata, UploadGrant } from '@dtp-mix/shared'
+import { onUnmounted, reactive, ref } from 'vue'
+import { admin, AdminRequestError } from '../api/admin'
+import { readAudioDuration, sendAudio } from '../api/audio-upload'
+import AdminNav from '../components/AdminNav.vue'
+import { useCatalog } from '../stores/catalog'
+
+const catalog = useCatalog()
+const file = ref<File>()
+const metadata = reactive<TrackMetadata>({
+  title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false,
+})
+const grant = ref<UploadGrant>()
+const progress = ref(0)
+const transferred = ref(false)
+const busy = ref(false)
+const phase = ref('')
+const error = ref('')
+const completed = ref<AdminTrack>()
+let controller: AbortController | undefined
+
+function chooseFile(candidate?: File) {
+  if (!candidate || grant.value || busy.value) return
+  completed.value = undefined
+  error.value = ''
+  if (!/\.mp3$/i.test(candidate.name) || candidate.size < 12 || candidate.size > maxAudioBytes) {
+    file.value = undefined
+    error.value = 'Choose a valid MP3 file up to 500 MB.'
+    return
+  }
+  if (!metadata.title || metadata.title === file.value?.name.replace(/\.mp3$/i, '')) {
+    metadata.title = candidate.name.replace(/\.mp3$/i, '').slice(0, 150)
+  }
+  file.value = candidate
+}
+
+async function waitForTrack(id: string, signal: AbortSignal) {
+  let progress = await admin.complete(id, signal)
+  const until = Date.now() + 180_000
+  while (progress.state === 'processing' && Date.now() < until) {
+    await new Promise((resolve) => window.setTimeout(resolve, 1500))
+    signal.throwIfAborted()
+    progress = await admin.uploadStatus(id, signal)
+  }
+  if (progress.state === 'complete') return progress.track
+  throw new Error('Storage is still preparing this track. Check the library or retry saving in a moment.')
+}
+
+async function upload() {
+  const audio = file.value
+  if (busy.value || !audio) return
+  busy.value = true
+  error.value = ''
+  completed.value = undefined
+  controller = new AbortController()
+  const { signal } = controller
+  try {
+    if (!grant.value) {
+      phase.value = 'Preparing upload…'
+      progress.value = 0
+      const durationSeconds = await readAudioDuration(audio)
+      signal.throwIfAborted()
+      grant.value = await admin.grant({ ...metadata, durationSeconds, fileSizeBytes: audio.size }, signal)
+    }
+    if (!transferred.value) {
+      phase.value = 'Uploading audio…'
+      await sendAudio(grant.value.target, audio, signal, (value) => { progress.value = value })
+      transferred.value = true
+    }
+    signal.throwIfAborted()
+    phase.value = 'Validating and saving…'
+    completed.value = await waitForTrack(grant.value.id, signal)
+    grant.value = undefined
+    transferred.value = false
+    file.value = undefined
+    Object.assign(metadata, { title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false })
+    if (completed.value.status === 'published') void catalog.loadTracks()
+  } catch (cause) {
+    if (signal.aborted) return
+    error.value = cause instanceof Error ? cause.message : 'Audio could not be uploaded.'
+    if (grant.value && cause instanceof AdminRequestError) {
+      if (cause.status === 404) {
+        grant.value = undefined
+        transferred.value = false
+      } else if (cause.status === 422 || (!transferred.value && cause.status === 403)) {
+        // These failures require a different file or a new signed upload policy.
+        await admin.cancel(grant.value.id).catch(() => undefined)
+        grant.value = undefined
+        transferred.value = false
+        if (cause.status === 422) file.value = undefined
+      }
+    }
+  } finally {
+    busy.value = false
+    phase.value = ''
+  }
+}
+
+async function cancel() {
+  if (busy.value || !grant.value) return
+  busy.value = true
+  phase.value = 'Discarding upload…'
+  try {
+    await admin.cancel(grant.value.id)
+    grant.value = undefined
+    transferred.value = false
+    progress.value = 0
+    error.value = ''
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'The upload could not be cancelled.'
+  } finally {
+    busy.value = false
+    phase.value = ''
+  }
+}
+
+onUnmounted(() => controller?.abort())
+</script>
+
+<template>
+  <section class="manage-page" aria-labelledby="upload-title">
+    <AdminNav />
+    <div class="admin-panel">
+      <div class="eyebrow"><Upload :size="15" /> Music library</div>
+      <h1 id="upload-title">Upload a track<span>.</span></h1>
+      <p>Choose an MP3 up to 500 MB. Save it as a draft or publish it to the artist page.</p>
+      <p v-if="completed" class="form-notice" role="status">
+        {{ completed.title }} {{ completed.status === 'published' ? 'was published.' : 'was saved as a draft.' }}
+        <RouterLink v-if="completed.status === 'published'" :to="{ name: 'track', params: { slug: completed.slug } }">Open track</RouterLink>
+        <RouterLink v-else :to="{ name: 'library' }">Open library</RouterLink>
+      </p>
+      <form class="admin-form" @submit.prevent="upload">
+        <fieldset class="manage-fields" :disabled="busy || !!grant">
+          <div class="upload-drop" @dragover.prevent @drop.prevent="chooseFile($event.dataTransfer?.files[0])">
+            <label for="upload-file">MP3 file</label>
+            <input id="upload-file" type="file" accept="audio/mpeg,.mp3" @change="chooseFile(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
+            <span class="mono">{{ file?.name ?? 'Select a file or drop it here' }}</span>
+          </div>
+          <label>Track title <input v-model="metadata.title" required maxlength="150" /></label>
+          <label>Genre <input v-model="metadata.genre" maxlength="80" /></label>
+          <label>Track type
+            <select v-model="metadata.type"><option value="mix">DJ mix</option><option value="single">Single</option></select>
+          </label>
+          <label class="manage-fields__full">Description <textarea v-model="metadata.description" rows="4" maxlength="3500"></textarea></label>
+          <label>Visibility
+            <select v-model="metadata.status"><option value="draft">Draft</option><option value="published">Public</option></select>
+          </label>
+          <label class="field-check"><input v-model="metadata.allowDownload" type="checkbox" /> Allow downloads</label>
+        </fieldset>
+        <p v-if="phase" role="status">{{ phase }}</p>
+        <progress v-if="busy && grant" :value="progress" max="100" aria-label="Audio upload progress">{{ progress }}%</progress>
+        <p v-if="error" class="admin-error" role="alert">{{ error }}</p>
+        <div class="manage-actions">
+          <button class="button button--primary" :disabled="busy || !file" type="submit">
+            {{ transferred ? 'Retry save' : grant ? 'Retry upload' : 'Upload track' }}
+          </button>
+          <button v-if="busy && phase === 'Uploading audio…'" class="button button--secondary" type="button" @click="controller?.abort()">Stop transfer</button>
+          <button v-if="grant && !busy" class="button button--secondary" type="button" @click="cancel">Discard pending upload</button>
+        </div>
+      </form>
+    </div>
+  </section>
+</template>

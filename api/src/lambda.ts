@@ -1,16 +1,24 @@
-import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
+import type { APIGatewayProxyHandlerV2, SQSHandler } from 'aws-lambda'
+import { randomUUID } from 'node:crypto'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { DynamoDBDocumentClient, DeleteCommand, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm'
+import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs'
 import { createAuthHandler } from './auth.js'
 import type { AuthStore } from './auth.js'
+import { createCatalogHandler } from './catalog.js'
+import { createDynamoCatalog } from './dynamo-catalog.js'
+import { createS3Media } from './s3-media.js'
 
-const db = DynamoDBDocumentClient.from(new DynamoDBClient())
+const db = DynamoDBDocumentClient.from(new DynamoDBClient(), { marshallOptions: { removeUndefinedValues: true } })
 const ssm = new SSMClient()
+const sqs = new SQSClient()
 const table = process.env.DTP_MIX_TABLE
 const origin = process.env.DTP_MIX_ORIGIN
 const passwordParameter = process.env.DTP_MIX_PASSWORD_PARAMETER
-if (!table || !origin || !passwordParameter) throw new Error('Missing admin API configuration')
+const bucket = process.env.DTP_MIX_MEDIA_BUCKET
+const queue = process.env.DTP_MIX_UPLOAD_QUEUE
+if (!table || !origin || !passwordParameter || !bucket || !queue) throw new Error('Missing DTP Mix API configuration')
 
 const sessionKey = (hash: string) => ({ PK: `SESSION#${hash}`, SK: 'AUTH' })
 const store: AuthStore = {
@@ -49,6 +57,18 @@ const auth = createAuthHandler({
     return cachedHash.value
   },
 })
+const catalog = createCatalogHandler({
+  store: createDynamoCatalog(db, table), media: createS3Media(bucket), origin, isAdmin: auth.isAdmin,
+  async enqueueUpload(id) {
+    await sqs.send(new SendMessageCommand({
+      QueueUrl: queue, MessageBody: id, MessageGroupId: id, MessageDeduplicationId: randomUUID(),
+    }))
+  },
+})
+
+export const processUpload: SQSHandler = async (event) => {
+  for (const record of event.Records) await catalog.finalize(record.body)
+}
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   try {
@@ -56,11 +76,14 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     for (const [name, value] of Object.entries(event.headers)) if (value !== undefined) headers.set(name, value)
     if (event.cookies?.length) headers.set('Cookie', event.cookies.join('; '))
     const body = event.body && event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body
-    const response = await auth(new Request(`${origin}${event.rawPath}`, {
+    const request = new Request(`${origin}${event.rawPath}`, {
       method: event.requestContext.http.method,
       headers,
       body,
-    }), event.requestContext.http.sourceIp)
+    })
+    const response = event.rawPath.startsWith('/api/auth/')
+      ? await auth.handle(request, event.requestContext.http.sourceIp)
+      : await catalog.handle(request)
     const cookies = response.headers.getSetCookie()
     response.headers.delete('Set-Cookie')
     return { statusCode: response.status, headers: Object.fromEntries(response.headers), cookies, body: await response.text() }
@@ -69,7 +92,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-      body: JSON.stringify({ message: 'Admin service unavailable.' }),
+      body: JSON.stringify({ message: 'DTP Mix API unavailable.' }),
     }
   }
 }

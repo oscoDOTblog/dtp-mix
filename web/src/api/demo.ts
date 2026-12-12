@@ -1,20 +1,7 @@
-import type { ArtistProfile, PublishedTrack, PublicSiteSettings } from '@dtp-mix/shared'
+import { defaultProfile as profile, defaultSettings as settings } from '@dtp-mix/shared'
+import type { PublishedTrack } from '@dtp-mix/shared'
 
-export const profile: ArtistProfile = {
-  artistName: 'OSCO',
-  location: 'Oakland, California',
-  bio: 'House music, DJ sets, and underground sounds.',
-  bannerImageUrl: '/demo/banner.svg',
-  links: [{ label: 'Website', url: 'https://osco.blog/' }],
-}
-
-export const settings: PublicSiteSettings = {
-  siteTitle: 'OSCO · DTP Mix',
-  siteDescription: 'OSCO — house music, DJ sets, and underground sounds.',
-  theme: 'dark',
-  showGenre: true,
-  showUploadDate: true,
-}
+export { profile, settings }
 
 export const tracks: PublishedTrack[] = [
   {
