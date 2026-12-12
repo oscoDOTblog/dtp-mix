@@ -71,7 +71,8 @@ export function createDynamoCatalog(db: DynamoDBDocumentClient, table: string): 
         await db.send(new UpdateCommand({
           TableName: table,
           Key: trackKey(id),
-          UpdateExpression: 'SET data.sortOrder = :order',
+          UpdateExpression: 'SET #data.sortOrder = :order',
+          ExpressionAttributeNames: { '#data': 'data' },
           ExpressionAttributeValues: { ':order': index },
         }))
       }
@@ -105,7 +106,8 @@ export function createDynamoCatalog(db: DynamoDBDocumentClient, table: string): 
       await db.send(new UpdateCommand({
         TableName: table,
         Key: trackKey(trackId),
-        UpdateExpression: 'SET data.waveformKey = :key',
+        UpdateExpression: 'SET #data.waveformKey = :key',
+        ExpressionAttributeNames: { '#data': 'data' },
         ExpressionAttributeValues: { ':key': waveformKey },
       }))
     },
