@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('keeps playing across routes and supports seeking and queue navigation', async ({ page }) => {
+test('keeps playing across routes and supports seeking and reselection', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Play latest' }).click()
   const player = page.getByRole('contentinfo', { name: 'Audio player' })
@@ -17,10 +17,8 @@ test('keeps playing across routes and supports seeking and queue navigation', as
 
   await player.getByRole('button', { name: 'Next track' }).click()
   await expect(player.getByText('House Session 002', { exact: true })).toBeVisible()
-  await player.getByRole('button', { name: 'Playback queue' }).click()
-  const sunday = page.getByRole('region', { name: 'Playback queue' }).getByRole('button', { name: /Sunday Grooves/ })
-  await sunday.click()
-  await expect(sunday).toHaveAttribute('aria-current', 'true')
+  await page.getByRole('link', { name: 'DTP Mix home' }).click()
+  await page.getByRole('button', { name: 'Play Sunday Grooves' }).click()
   await expect(player.getByRole('paragraph')).toHaveText('Sunday Grooves')
 })
 

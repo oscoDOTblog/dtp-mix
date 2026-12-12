@@ -1,28 +1,15 @@
 <script setup lang="ts">
-import { AudioLines, ListMusic, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from '@lucide/vue'
-import { ref } from 'vue'
+import { Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from '@lucide/vue'
 import { formatDuration } from '../format'
 import { usePlayer } from '../stores/player'
 import BrandMark from './BrandMark.vue'
 
 const player = usePlayer()
-const queueOpen = ref(false)
 </script>
 
 <template>
-  <footer class="player" aria-label="Audio player" @keydown.escape="queueOpen = false">
+  <footer class="player" aria-label="Audio player">
     <div v-if="player.error" class="player__error" role="alert">{{ player.error }}</div>
-    <section v-if="queueOpen" id="playback-queue" class="queue" aria-label="Playback queue">
-      <header class="queue__header"><span>Playback queue</span><span class="mono">{{ player.queue.length }} tracks</span></header>
-      <ol>
-        <li v-for="(track, index) in player.queue" :key="track.id">
-          <button type="button" :aria-current="index === player.currentIndex ? 'true' : undefined" @click="player.select(index)">
-            <span class="mono">{{ String(index + 1).padStart(2, '0') }}</span><span>{{ track.title }}</span>
-            <AudioLines v-if="index === player.currentIndex" :size="16" aria-hidden="true" />
-          </button>
-        </li>
-      </ol>
-    </section>
     <div class="player__inner frame">
       <div class="player__track">
         <img v-if="player.currentTrack?.artworkUrl" :src="player.currentTrack.artworkUrl" alt="" width="44" height="44" />
@@ -64,10 +51,6 @@ const queueOpen = ref(false)
             @input="player.setVolume(Number(($event.target as HTMLInputElement).value))"
           />
         </div>
-        <button
-          type="button" class="icon-button player__queue-button" aria-label="Playback queue" :aria-expanded="queueOpen"
-          :aria-controls="queueOpen ? 'playback-queue' : undefined" :disabled="!player.queue.length" @click="queueOpen = !queueOpen"
-        ><ListMusic :size="19" /></button>
       </div>
     </div>
   </footer>

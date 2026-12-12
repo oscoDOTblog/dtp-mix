@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUpRight, MapPin, Play } from '@lucide/vue'
+import { ArrowDown, ArrowUpRight, Play } from '@lucide/vue'
 import { computed } from 'vue'
 import { isDemo } from '../api/catalog'
 import { useCatalog } from '../stores/catalog'
 import { usePlayer } from '../stores/player'
+import BrandMark from '../components/BrandMark.vue'
 import TrackRow from '../components/TrackRow.vue'
 
 const catalog = useCatalog()
@@ -17,14 +18,23 @@ const links = computed(() => (catalog.profile?.links ?? []).filter(({ url }) => 
 </script>
 
 <template>
-  <section v-if="catalog.profile" class="hero" aria-labelledby="artist-name">
-    <div class="hero__copy">
-      <div class="eyebrow">Independent music archive</div>
-      <div class="hero__name">
-        <img v-if="catalog.profile.profileImageUrl" :src="catalog.profile.profileImageUrl" alt="" width="76" height="76" />
-        <h1 id="artist-name">{{ catalog.profile.artistName }}<span>.</span></h1>
+  <template v-if="catalog.profile">
+    <section class="banner" aria-labelledby="artist-name">
+      <img v-if="catalog.profile.bannerImageUrl" class="banner__image" :src="catalog.profile.bannerImageUrl" alt="" />
+      <div v-else class="banner__image banner__image--fallback" aria-hidden="true"></div>
+      <div class="banner__overlay">
+        <div class="frame banner__inner">
+          <img v-if="catalog.profile.profileImageUrl" class="banner__avatar" :src="catalog.profile.profileImageUrl" alt="" />
+          <span v-else class="banner__avatar banner__avatar--fallback" aria-hidden="true"><BrandMark /></span>
+          <div class="banner__identity">
+            <h1 id="artist-name" class="banner__name">{{ catalog.profile.artistName }}<span>.</span></h1>
+            <p v-if="catalog.profile.location" class="banner__location">{{ catalog.profile.location }}</p>
+          </div>
+        </div>
       </div>
-      <p v-if="catalog.profile.location" class="hero__location mono"><MapPin :size="14" />{{ catalog.profile.location }}</p>
+    </section>
+    <section class="hero">
+      <div class="eyebrow">Independent music archive</div>
       <p v-if="catalog.profile.bio" class="hero__bio">{{ catalog.profile.bio }}</p>
       <div class="hero__actions">
         <button v-if="catalog.tracks.length" type="button" class="button button--primary" @click="player.select(latestIndex, catalog.tracks)">
@@ -34,12 +44,8 @@ const links = computed(() => (catalog.profile?.links ?? []).filter(({ url }) => 
           {{ link.label }} <ArrowUpRight :size="16" />
         </a>
       </div>
-    </div>
-    <figure v-if="catalog.profile.bannerImageUrl" class="hero__art" :class="{ 'hero__art--demo': isDemo }">
-      <img :src="catalog.profile.bannerImageUrl" alt="" />
-      <figcaption v-if="isDemo" class="mono"><span><i></i> Figure 01</span><span>East Bay frequencies</span></figcaption>
-    </figure>
-  </section>
+    </section>
+  </template>
   <section v-else class="hero hero--status">
     <div v-if="catalog.profileError">
       <h1>Artist profile unavailable</h1>

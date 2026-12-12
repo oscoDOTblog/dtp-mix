@@ -6,6 +6,7 @@ import { CatalogInputError, parseImageGrant, parseImagePurpose, parseOrder, pars
 import { mediaUrl, publicAudioPath, publishedKey, stagingKey } from './media.js'
 import type { MediaStore } from './media.js'
 import { detectImage } from './images.js'
+import { extractEmbeddedArt } from './id3.js'
 import { inspectMp3 } from './mp3.js'
 import { waveformPeaks } from './waveform.js'
 
@@ -169,6 +170,19 @@ export function createCatalogHandler({ store, media, origin, isAdmin, enqueueUpl
     if (upload.artwork) {
       await media.copy(`staging/${id}/artwork`, upload.artwork.stagedVersion, upload.artwork.path, contentTypeFor(upload.artwork.path))
       track.artworkKey = upload.artwork.path
+    } else {
+      // No explicit artwork: fall back to cover art embedded in the MP3's ID3 tag.
+      try {
+        const embedded = await extractEmbeddedArt(media, source, { version: prepared.version, size: prepared.sizeBytes })
+        if (embedded) {
+          const version = await store.nextImageVersion()
+          const prefix = track.status === 'published' ? 'public' : 'private'
+          track.artworkKey = `${prefix}/media/tracks/${trackId}/artwork-v${version}.${embedded.ext}`
+          await media.put(track.artworkKey, embedded.bytes, embedded.contentType)
+        }
+      } catch (error) {
+        console.error(`Embedded artwork extraction for ${trackId} failed`, error)
+      }
     }
     if (track.status === 'published') {
       await media.copy(source, prepared.version, `public${publicAudioPath(trackId)}`, 'audio/mpeg')
