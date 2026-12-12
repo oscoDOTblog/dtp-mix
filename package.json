@@ -1,0 +1,16 @@
+{
+  "name": "dtp-mix",
+  "private": true,
+  "workspaces": ["web", "packages/*"],
+  "engines": { "node": "^22.12.0 || >=24" },
+  "scripts": {
+    "dev": "npm run dev -w web --",
+    "build": "npm run build -w web",
+    "preview": "npm run preview -w web --",
+    "typecheck": "npm run typecheck -w web",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

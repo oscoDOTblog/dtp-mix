@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="OSCO — house music, DJ sets, and underground sounds." />
+    <meta name="theme-color" content="#0d0d0e" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <script>
+      try {
+        const theme = localStorage.getItem('dtp-mix-theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {}
+    </script>
+    <title>OSCO · DTP Mix</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

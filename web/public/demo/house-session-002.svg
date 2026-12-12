@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" stroke="#9bb6bb" stroke-opacity=".15"/>
+    </pattern>
+    <pattern id="bars" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 11.5h12" stroke="#9bc4c8" stroke-opacity=".52"/>
+    </pattern>
+  </defs>
+  <path d="M0 0h400v400H0z" fill="#152628"/>
+  <path d="M24 24h352v352H24z" fill="url(#grid)"/>
+  <path d="M59 293 59 185l65 2v-65h65V78h65v49h60v81h28v85Z" fill="#335458" stroke="#8cabaf"/>
+  <path d="M59 293 59 185l65 2v-65h65V78h65v49h60v81h28v85Z" fill="url(#bars)"/>
+  <path d="M39 291h322M189 58v254m65-254v254" stroke="#cfe2dd" stroke-opacity=".45" stroke-dasharray="3 5"/>
+  <g fill="#c3d9d5" font-family="monospace" font-size="12" letter-spacing="3">
+    <text x="26" y="43">HOUSE SESSION</text><text x="26" y="369">OSCO / 002</text>
+  </g>
+</svg>

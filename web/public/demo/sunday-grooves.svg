@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" stroke="#f6c990" stroke-opacity=".16"/>
+    </pattern>
+    <linearGradient id="sun" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f2bf70"/><stop offset="1" stop-color="#b75f4a"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="200" cy="195" r="118"/></clipPath>
+  </defs>
+  <path d="M0 0h400v400H0z" fill="#422821"/>
+  <path d="M24 24h352v352H24z" fill="url(#grid)"/>
+  <circle cx="200" cy="195" r="118" fill="url(#sun)"/>
+  <g clip-path="url(#disc)" stroke="#422821" transform="rotate(-12 200 200)">
+    <path d="M70 181h260m-260 13h260m-260 13h260m-260 13h260m-260 13h260" stroke-width="3"/>
+    <path d="M70 246h260m-260 13h260m-260 13h260m-260 13h260m-260 13h260" stroke-width="6"/>
+  </g>
+  <path d="M53 195h20m254 0h20M200 47v20m0 256v20" stroke="#efbd82" stroke-opacity=".6"/>
+  <g fill="#f4cfac" font-family="monospace" font-size="12" letter-spacing="3">
+    <text x="26" y="43">SUNDAY GROOVES</text><text x="26" y="369">OSCO / 03</text>
+  </g>
+</svg>
