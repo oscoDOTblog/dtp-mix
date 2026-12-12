@@ -38,6 +38,7 @@ export interface PublicSiteSettings {
 }
 
 export const maxAudioBytes = 500_000_000
+export const maxImageBytes = 10_000_000
 
 export interface TrackMetadata {
   title: string
@@ -60,6 +61,7 @@ export interface AdminTrack extends TrackMetadata {
   createdAt: string
   fileSizeBytes: number
   durationSeconds: number
+  artworkUrl?: string
   publishedAt?: string
 }
 

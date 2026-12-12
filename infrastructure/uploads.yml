@@ -12,7 +12,7 @@ Resources:
       QueueName: !Sub '${AWS::StackName}-uploads.fifo'
       FifoQueue: true
       SqsManagedSseEnabled: true
-      VisibilityTimeout: 1800
+      VisibilityTimeout: 960
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt FailedUploads.Arn
         maxReceiveCount: 3

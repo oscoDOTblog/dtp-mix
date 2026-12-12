@@ -18,6 +18,7 @@ const origin = process.env.DTP_MIX_ORIGIN
 const passwordParameter = process.env.DTP_MIX_PASSWORD_PARAMETER
 const bucket = process.env.DTP_MIX_MEDIA_BUCKET
 const queue = process.env.DTP_MIX_UPLOAD_QUEUE
+const distributionId = process.env.DTP_MIX_DISTRIBUTION_ID
 if (!table || !origin || !passwordParameter || !bucket || !queue) throw new Error('Missing DTP Mix API configuration')
 
 const sessionKey = (hash: string) => ({ PK: `SESSION#${hash}`, SK: 'AUTH' })
@@ -58,7 +59,7 @@ const auth = createAuthHandler({
   },
 })
 const catalog = createCatalogHandler({
-  store: createDynamoCatalog(db, table), media: createS3Media(bucket), origin, isAdmin: auth.isAdmin,
+  store: createDynamoCatalog(db, table), media: createS3Media(bucket, distributionId), origin, isAdmin: auth.isAdmin,
   async enqueueUpload(id) {
     await sqs.send(new SendMessageCommand({
       QueueUrl: queue, MessageBody: id, MessageGroupId: id, MessageDeduplicationId: randomUUID(),

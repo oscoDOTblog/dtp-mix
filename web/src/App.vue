@@ -2,11 +2,14 @@
 import { onMounted, ref, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCatalog } from './stores/catalog'
+import { useAuth } from './stores/auth'
 import BrandMark from './components/BrandMark.vue'
 import PlayerBar from './components/PlayerBar.vue'
 import AppearanceControls from './components/AppearanceControls.vue'
+import AdminEntry from './components/AdminEntry.vue'
 
 const catalog = useCatalog()
+const auth = useAuth()
 const route = useRoute()
 const pageTitle = ref('')
 function setPageTitle(title: string) {
@@ -17,6 +20,7 @@ onMounted(() => {
   void catalog.loadProfile()
   void catalog.loadTracks()
   void catalog.loadSettings()
+  void auth.refresh()
 })
 
 watch(() => route.path, () => { pageTitle.value = '' }, { flush: 'sync' })
@@ -40,6 +44,7 @@ watchEffect(() => {
       <nav class="masthead__nav" aria-label="Main navigation">
         <RouterLink class="masthead__archive mono" :to="{ name: 'artist', hash: '#tracks' }"><span></span>Track archive</RouterLink>
         <AppearanceControls />
+        <AdminEntry />
       </nav>
     </div>
   </header>

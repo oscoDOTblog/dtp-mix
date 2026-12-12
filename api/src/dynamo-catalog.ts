@@ -2,9 +2,11 @@ import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteComma
 import type { DynamoDBDocumentClient, QueryCommandOutput } from '@aws-sdk/lib-dynamodb'
 import type { ArtistProfile, PublicSiteSettings } from '@dtp-mix/shared'
 import type { CatalogStore, TrackRecord, UploadRecord } from './catalog.js'
+import { trackOrder } from './catalog.js'
 
 const profileKey = { PK: 'SITE', SK: 'PROFILE' }
 const settingsKey = { PK: 'SITE', SK: 'SETTINGS' }
+const imageCounterKey = { PK: 'SITE', SK: 'IMAGES' }
 const trackKey = (id: string) => ({ PK: 'TRACKS', SK: `TRACK#${id}` })
 const slugKey = (slug: string) => ({ PK: `SLUG#${slug}`, SK: 'META' })
 const uploadKey = (id: string) => ({ PK: `UPLOAD#${id}`, SK: 'META' })
@@ -42,11 +44,70 @@ export function createDynamoCatalog(db: DynamoDBDocumentClient, table: string): 
         for (const item of page.Items ?? []) tracks.push(item.data as TrackRecord)
         start = page.LastEvaluatedKey
       } while (start)
-      return tracks.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      return tracks.sort(trackOrder)
     },
     async getTrack(slug) {
       const id = await get<string>(slugKey(slug))
       return id ? get<TrackRecord>(trackKey(id)) : undefined
+    },
+    getTrackById: (id) => get<TrackRecord>(trackKey(id)),
+    saveTrack: (track) => put(trackKey(track.id), track),
+    async deleteTrack(id, slug) {
+      try {
+        await db.send(new TransactWriteCommand({
+          TransactItems: [
+            { Delete: { TableName: table, Key: trackKey(id), ConditionExpression: 'attribute_exists(PK)' } },
+            { Delete: { TableName: table, Key: slugKey(slug) } },
+          ],
+        }))
+        return true
+      } catch (error) {
+        if (isConditionalFailure(error)) return false
+        throw error
+      }
+    },
+    async setTrackOrder(ids) {
+      for (const [index, id] of ids.entries()) {
+        await db.send(new UpdateCommand({
+          TableName: table,
+          Key: trackKey(id),
+          UpdateExpression: 'SET data.sortOrder = :order',
+          ExpressionAttributeValues: { ':order': index },
+        }))
+      }
+    },
+    async nextImageVersion() {
+      const counter = await db.send(new UpdateCommand({
+        TableName: table,
+        Key: imageCounterKey,
+        UpdateExpression: 'ADD version :one',
+        ExpressionAttributeValues: { ':one': 1 },
+        ReturnValues: 'UPDATED_NEW',
+      }))
+      return Number(counter.Attributes?.version ?? 1)
+    },
+    async saveArtwork(id, artwork) {
+      try {
+        await db.send(new UpdateCommand({
+          TableName: table,
+          Key: uploadKey(id),
+          ConditionExpression: 'attribute_exists(PK) AND attribute_not_exists(artwork) AND attribute_not_exists(completed)',
+          UpdateExpression: 'SET artwork = :artwork',
+          ExpressionAttributeValues: { ':artwork': artwork },
+        }))
+        return true
+      } catch (error) {
+        if (isConditionalFailure(error)) return false
+        throw error
+      }
+    },
+    async saveWaveform(trackId, waveformKey) {
+      await db.send(new UpdateCommand({
+        TableName: table,
+        Key: trackKey(trackId),
+        UpdateExpression: 'SET data.waveformKey = :key',
+        ExpressionAttributeValues: { ':key': waveformKey },
+      }))
     },
     async createUpload(upload) {
       const { expiresAt, ...data } = upload
@@ -60,7 +121,7 @@ export function createDynamoCatalog(db: DynamoDBDocumentClient, table: string): 
       const { Item: item } = await db.send(new GetCommand({
         TableName: table, Key: uploadKey(id), ConsistentRead: true,
       }))
-      if (item) return { ...item.data, expiresAt: item.expiresAt, prepared: item.prepared, completed: item.completed } as UploadRecord
+      if (item) return { ...item.data, expiresAt: item.expiresAt, prepared: item.prepared, artwork: item.artwork, completed: item.completed } as UploadRecord
     },
     async prepareUpload(id, prepared) {
       try {

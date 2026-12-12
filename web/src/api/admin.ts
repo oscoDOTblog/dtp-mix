@@ -1,4 +1,4 @@
-import type { AdminTrack, ArtistProfile, NewUpload, PublicSiteSettings, UploadGrant, UploadProgress } from '@dtp-mix/shared'
+import type { AdminTrack, ArtistProfile, NewUpload, PublicSiteSettings, TrackMetadata, UploadGrant, UploadProgress } from '@dtp-mix/shared'
 
 export class AdminRequestError extends Error {
   constructor(message: string, public status: number) { super(message) }
@@ -24,8 +24,18 @@ export const admin = {
   adminSettings: () => request<PublicSiteSettings>('/admin/settings'),
   saveSettings: (settings: PublicSiteSettings) => request<PublicSiteSettings>('/admin/settings', 'PUT', settings),
   tracks: () => request<AdminTrack[]>('/admin/tracks'),
+  updateTrack: (id: string, metadata: TrackMetadata) => request<AdminTrack>(`/admin/tracks/${id}`, 'PATCH', metadata),
+  deleteTrack: (id: string) => request<{ deleted: true }>(`/admin/tracks/${id}`, 'DELETE'),
+  setOrder: (order: string[]) => request<{ ordered: number }>('/admin/tracks/order', 'PUT', { order }),
   grant: (upload: NewUpload, signal: AbortSignal) => request<UploadGrant>('/admin/uploads', 'POST', upload, signal),
   complete: (id: string, signal: AbortSignal) => request<UploadProgress>(`/admin/uploads/${id}/complete`, 'POST', undefined, signal),
   uploadStatus: (id: string, signal: AbortSignal) => request<UploadProgress>(`/admin/uploads/${id}`, 'GET', undefined, signal),
   cancel: (id: string) => request<{ cancelled: true }>(`/admin/uploads/${id}/cancel`, 'POST'),
+  artworkGrant: (id: string, fileSizeBytes: number, contentType: string) =>
+    request<{ target: UploadGrant['target'] }>(`/admin/uploads/${id}/artwork`, 'POST', { fileSizeBytes, contentType }),
+  artworkComplete: (id: string) => request<{ url?: string }>(`/admin/uploads/${id}/artwork/complete`, 'POST'),
+  imageGrant: (fileSizeBytes: number, contentType: string) =>
+    request<UploadGrant>('/admin/images', 'POST', { fileSizeBytes, contentType }),
+  imageComplete: (id: string, purpose: 'profile' | 'banner') =>
+    request<{ url: string }>(`/admin/images/${id}/complete`, 'POST', { purpose }),
 }

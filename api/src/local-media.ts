@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { grantSeconds, stagingKey } from './media.js'
+import { grantSeconds } from './media.js'
 import type { MediaStore, StoredAudio } from './media.js'
 
-interface LocalAudio extends StoredAudio { path: string }
+interface LocalAudio extends StoredAudio { path: string; contentType: string }
 
 function byteRange(header: string | undefined, size: number) {
   if (!header) return { start: 0, end: size - 1, partial: false }
@@ -28,9 +28,9 @@ export async function createLocalMedia() {
   const objects = new Map<string, LocalAudio>()
 
   const store: MediaStore = {
-    async grant(id, bytes) {
+    async grant(key, bytes) {
       const token = randomUUID()
-      grants.set(token, { key: stagingKey(id), bytes, until: Date.now() + grantSeconds * 1000 })
+      grants.set(token, { key, bytes, until: Date.now() + grantSeconds * 1000 })
       return { method: 'PUT', url: `/__local/upload/${token}` }
     },
     async head(key) { return objects.get(key) },
@@ -46,11 +46,26 @@ export async function createLocalMedia() {
         await source.close()
       }
     },
-    async copy(_source, version, destination) {
-      const object = versions.get(version)
+    async copy(source, version, destination, contentType) {
+      const object = version ? versions.get(version) : objects.get(source)
       if (!object) throw new Error('Local media version is unavailable')
       objects.set(destination, object)
+      object.contentType = contentType
     },
+    async put(key, bytes, contentType) {
+      const version = randomUUID()
+      const path = join(folder, version)
+      await writeFile(path, bytes)
+      versions.set(version, { version, path, size: bytes.length, contentType })
+      objects.set(key, { version, path, size: bytes.length, contentType })
+    },
+    async remove(key) { objects.delete(key) },
+    async invalidate() {},
+  }
+
+  async function writeFile(path: string, bytes: Uint8Array) {
+    const handle = await open(path, 'w')
+    try { await handle.write(bytes) } finally { await handle.close() }
   }
 
   async function put(uploadToken: string, incoming: IncomingMessage, outgoing: ServerResponse) {
@@ -77,7 +92,8 @@ export async function createLocalMedia() {
         outgoing.writeHead(400).end('Uploaded size did not match.')
         return
       }
-      const object = { version, path, size }
+      const contentType = incoming.headers['content-type'] ?? 'application/octet-stream'
+      const object = { version, path, size, contentType }
       versions.set(version, object)
       objects.set(grant.key, object)
       outgoing.writeHead(204).end()
@@ -99,7 +115,7 @@ export async function createLocalMedia() {
       return
     }
     const headers: Record<string, string | number> = {
-      'Accept-Ranges': 'bytes', 'Content-Type': 'audio/mpeg', 'Content-Length': range.end - range.start + 1,
+      'Accept-Ranges': 'bytes', 'Content-Type': object.contentType, 'Content-Length': range.end - range.start + 1,
     }
     if (range.partial) headers['Content-Range'] = `bytes ${range.start}-${range.end}/${object.size}`
     outgoing.writeHead(range.partial ? 206 : 200, headers)

@@ -1,3 +1,4 @@
+import { maxImageBytes } from '@dtp-mix/shared'
 import type { UploadGrant } from '@dtp-mix/shared'
 import { AdminRequestError } from './admin'
 
@@ -21,8 +22,8 @@ export function readAudioDuration(file: File): Promise<number | undefined> {
   })
 }
 
-export function sendAudio(
-  target: UploadGrant['target'], file: File, signal: AbortSignal, onProgress: (percent: number) => void,
+export function sendFile(
+  target: UploadGrant['target'], file: File, contentType: string, signal: AbortSignal, onProgress: (percent: number) => void,
 ) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -46,8 +47,18 @@ export function sendAudio(
       form.append('file', file)
       xhr.send(form)
     } else {
-      xhr.setRequestHeader('Content-Type', 'audio/mpeg')
+      xhr.setRequestHeader('Content-Type', contentType)
       xhr.send(file)
     }
   })
+}
+
+export function validateImageFile(file: File) {
+  const types = ['image/jpeg', 'image/png', 'image/webp']
+  const extensions = ['jpg', 'jpeg', 'png', 'webp']
+  const name = file.name.toLowerCase()
+  if (!types.includes(file.type) && !extensions.some((ext) => name.endsWith(`.${ext}`))) {
+    return 'Images must be JPEG, PNG, or WebP.'
+  }
+  if (file.size < 12 || file.size > maxImageBytes) return 'Choose an image up to 10 MB.'
 }

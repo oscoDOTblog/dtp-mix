@@ -4,25 +4,27 @@ import { maxAudioBytes } from '@dtp-mix/shared'
 import type { AdminTrack, TrackMetadata, UploadGrant } from '@dtp-mix/shared'
 import { onUnmounted, reactive, ref } from 'vue'
 import { admin, AdminRequestError } from '../api/admin'
-import { readAudioDuration, sendAudio } from '../api/audio-upload'
+import { readAudioDuration, sendFile, validateImageFile } from '../api/audio-upload'
 import AdminNav from '../components/AdminNav.vue'
 import { useCatalog } from '../stores/catalog'
 
 const catalog = useCatalog()
 const file = ref<File>()
+const artwork = ref<File>()
 const metadata = reactive<TrackMetadata>({
   title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false,
 })
 const grant = ref<UploadGrant>()
 const progress = ref(0)
 const transferred = ref(false)
+const artworkDone = ref(false)
 const busy = ref(false)
 const phase = ref('')
 const error = ref('')
 const completed = ref<AdminTrack>()
 let controller: AbortController | undefined
 
-function chooseFile(candidate?: File) {
+function chooseAudio(candidate?: File) {
   if (!candidate || grant.value || busy.value) return
   completed.value = undefined
   error.value = ''
@@ -35,6 +37,24 @@ function chooseFile(candidate?: File) {
     metadata.title = candidate.name.replace(/\.mp3$/i, '').slice(0, 150)
   }
   file.value = candidate
+}
+
+function chooseArtwork(candidate?: File) {
+  if (!candidate || busy.value || artworkDone.value) return
+  error.value = ''
+  const invalid = validateImageFile(candidate)
+  if (invalid) {
+    artwork.value = undefined
+    error.value = invalid
+    return
+  }
+  artwork.value = candidate
+}
+
+function imageContentType(file: File) {
+  if (['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file.type
+  const name = file.name.toLowerCase()
+  return name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
 }
 
 async function waitForTrack(id: string, signal: AbortSignal) {
@@ -67,14 +87,24 @@ async function upload() {
     }
     if (!transferred.value) {
       phase.value = 'Uploading audio…'
-      await sendAudio(grant.value.target, audio, signal, (value) => { progress.value = value })
+      await sendFile(grant.value.target, audio, 'audio/mpeg', signal, (value) => { progress.value = value })
       transferred.value = true
+    }
+    if (artwork.value && !artworkDone.value) {
+      phase.value = 'Uploading artwork…'
+      progress.value = 0
+      const { target } = await admin.artworkGrant(grant.value.id, artwork.value.size, imageContentType(artwork.value))
+      await sendFile(target, artwork.value, imageContentType(artwork.value), signal, (value) => { progress.value = value })
+      await admin.artworkComplete(grant.value.id)
+      artworkDone.value = true
     }
     signal.throwIfAborted()
     phase.value = 'Validating and saving…'
     completed.value = await waitForTrack(grant.value.id, signal)
     grant.value = undefined
     transferred.value = false
+    artworkDone.value = false
+    artwork.value = undefined
     file.value = undefined
     Object.assign(metadata, { title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false })
     if (completed.value.status === 'published') void catalog.loadTracks()
@@ -85,11 +115,13 @@ async function upload() {
       if (cause.status === 404) {
         grant.value = undefined
         transferred.value = false
-      } else if (cause.status === 422 || (!transferred.value && cause.status === 403)) {
+        artworkDone.value = false
+      } else if (cause.status === 422 || ((!transferred.value || !artworkDone.value) && cause.status === 403)) {
         // These failures require a different file or a new signed upload policy.
         await admin.cancel(grant.value.id).catch(() => undefined)
         grant.value = undefined
         transferred.value = false
+        artworkDone.value = false
         if (cause.status === 422) file.value = undefined
       }
     }
@@ -107,6 +139,7 @@ async function cancel() {
     await admin.cancel(grant.value.id)
     grant.value = undefined
     transferred.value = false
+    artworkDone.value = false
     progress.value = 0
     error.value = ''
   } catch (cause) {
@@ -134,10 +167,15 @@ onUnmounted(() => controller?.abort())
       </p>
       <form class="admin-form" @submit.prevent="upload">
         <fieldset class="manage-fields" :disabled="busy || !!grant">
-          <div class="upload-drop" @dragover.prevent @drop.prevent="chooseFile($event.dataTransfer?.files[0])">
+          <div class="upload-drop" @dragover.prevent @drop.prevent="chooseAudio($event.dataTransfer?.files[0])">
             <label for="upload-file">MP3 file</label>
-            <input id="upload-file" type="file" accept="audio/mpeg,.mp3" @change="chooseFile(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
+            <input id="upload-file" type="file" accept="audio/mpeg,.mp3" @change="chooseAudio(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
             <span class="mono">{{ file?.name ?? 'Select a file or drop it here' }}</span>
+          </div>
+          <div class="upload-drop">
+            <label for="upload-artwork">Cover artwork</label>
+            <input id="upload-artwork" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" :disabled="artworkDone" @change="chooseArtwork(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
+            <span class="mono">{{ artworkDone ? 'Artwork uploaded' : artwork?.name ?? 'Optional · JPEG, PNG, or WebP up to 10 MB' }}</span>
           </div>
           <label>Track title <input v-model="metadata.title" required maxlength="150" /></label>
           <label>Genre <input v-model="metadata.genre" maxlength="80" /></label>

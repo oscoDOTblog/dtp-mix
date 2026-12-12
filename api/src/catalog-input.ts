@@ -1,5 +1,5 @@
-import { maxAudioBytes } from '@dtp-mix/shared'
-import type { ArtistProfile, NewUpload, PublicSiteSettings } from '@dtp-mix/shared'
+import { maxAudioBytes, maxImageBytes } from '@dtp-mix/shared'
+import type { ArtistProfile, NewUpload, PublicSiteSettings, TrackMetadata } from '@dtp-mix/shared'
 
 export const maxCatalogBodyBytes = 16_384
 
@@ -83,17 +83,10 @@ export function parseSettings(value: Record<string, unknown>): PublicSiteSetting
   }
 }
 
-export function parseUpload(value: Record<string, unknown>): NewUpload {
-  const { type, status, fileSizeBytes, durationSeconds } = value
+export function parseTrackMetadata(value: Record<string, unknown>): TrackMetadata {
+  const { type, status } = value
   if (type !== 'mix' && type !== 'single') throw new CatalogInputError('Choose a valid track type.')
   if (status !== 'draft' && status !== 'published') throw new CatalogInputError('Choose a valid visibility.')
-  if (typeof fileSizeBytes !== 'number' || !Number.isSafeInteger(fileSizeBytes) || fileSizeBytes < 12 || fileSizeBytes > maxAudioBytes) {
-    throw new CatalogInputError('Choose an MP3 file between 12 bytes and 500 MB.')
-  }
-  if (durationSeconds !== undefined && (typeof durationSeconds !== 'number' || !Number.isFinite(durationSeconds) ||
-      durationSeconds <= 0 || durationSeconds > 1_000_000)) {
-    throw new CatalogInputError('Track duration is invalid.')
-  }
   return {
     title: text(value.title, 'Track title', 150, true),
     genre: text(value.genre, 'Genre', 80),
@@ -101,7 +94,43 @@ export function parseUpload(value: Record<string, unknown>): NewUpload {
     type,
     status,
     allowDownload: bool(value.allowDownload, 'Allow downloads'),
-    fileSizeBytes,
-    durationSeconds,
   }
+}
+
+export function parseUpload(value: Record<string, unknown>): NewUpload {
+  const { fileSizeBytes, durationSeconds } = value
+  if (typeof fileSizeBytes !== 'number' || !Number.isSafeInteger(fileSizeBytes) || fileSizeBytes < 12 || fileSizeBytes > maxAudioBytes) {
+    throw new CatalogInputError('Choose an MP3 file between 12 bytes and 500 MB.')
+  }
+  if (durationSeconds !== undefined && (typeof durationSeconds !== 'number' || !Number.isFinite(durationSeconds) ||
+      durationSeconds <= 0 || durationSeconds > 1_000_000)) {
+    throw new CatalogInputError('Track duration is invalid.')
+  }
+  return { ...parseTrackMetadata(value), fileSizeBytes, durationSeconds }
+}
+
+export function parseImageGrant(value: Record<string, unknown>) {
+  const { fileSizeBytes, contentType } = value
+  if (typeof fileSizeBytes !== 'number' || !Number.isSafeInteger(fileSizeBytes) || fileSizeBytes < 12 || fileSizeBytes > maxImageBytes) {
+    throw new CatalogInputError('Choose an image between 12 bytes and 10 MB.')
+  }
+  if (contentType !== 'image/jpeg' && contentType !== 'image/png' && contentType !== 'image/webp') {
+    throw new CatalogInputError('Images must be JPEG, PNG, or WebP.')
+  }
+  return { fileSizeBytes, contentType }
+}
+
+export function parseImagePurpose(value: Record<string, unknown>) {
+  const { purpose } = value
+  if (purpose !== 'profile' && purpose !== 'banner') throw new CatalogInputError('Choose a valid image purpose.')
+  return purpose
+}
+
+export function parseOrder(value: Record<string, unknown>) {
+  const { order } = value
+  if (!Array.isArray(order) || !order.length || order.length > 500 ||
+      order.some((id) => typeof id !== 'string' || !/^[a-f\d-]{36}$/i.test(id))) {
+    throw new CatalogInputError('Order must be a list of up to 500 track IDs.')
+  }
+  return order as string[]
 }

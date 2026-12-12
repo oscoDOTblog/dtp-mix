@@ -5,10 +5,10 @@ configValidationMode: error
 build:
   esbuild:
     bundle: true
-    # Bundle the POST policy signer; the runtime provides the other SDK clients.
+    # The runtime provides the SDK clients; everything else bundles.
     external:
       - '@aws-sdk/*'
-      - '!@aws-sdk/s3-presigned-post'
+    configFile: ./esbuild.config.mjs
 
 stages:
   default:
@@ -39,6 +39,7 @@ provider:
     DTP_MIX_TABLE: !Ref MixTable
     DTP_MIX_MEDIA_BUCKET: !Ref MediaBucket
     DTP_MIX_UPLOAD_QUEUE: !Ref UploadQueue
+    DTP_MIX_DISTRIBUTION_ID: !Ref SiteDistribution
   iam:
     role:
       statements:
@@ -49,13 +50,19 @@ provider:
             ForAllValues:StringLike:
               dynamodb:LeadingKeys: ['SESSION#*', 'RATE#*', 'SITE', 'TRACKS', 'SLUG#*', 'UPLOAD#*']
         - Effect: Allow
-          Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject]
+          Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject, s3:DeleteObject]
           Resource: !Sub '${MediaBucket.Arn}/staging/*'
         - Effect: Allow
-          Action: s3:PutObject
+          Action: [s3:PutObject, s3:DeleteObject]
+          Resource: !Sub '${MediaBucket.Arn}/private/*'
+        - Effect: Allow
+          Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject, s3:DeleteObject]
           Resource:
-            - !Sub '${MediaBucket.Arn}/private/tracks/*'
             - !Sub '${MediaBucket.Arn}/public/media/tracks/*'
+            - !Sub '${MediaBucket.Arn}/public/media/profile/*'
+        - Effect: Allow
+          Action: cloudfront:CreateInvalidation
+          Resource: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
         - Effect: Allow
           Action: sqs:SendMessage
           Resource: !GetAtt UploadQueue.Arn
@@ -87,9 +94,17 @@ functions:
       - httpApi: 'GET /api/admin/uploads/{id}'
       - httpApi: 'POST /api/admin/uploads/{id}/complete'
       - httpApi: 'POST /api/admin/uploads/{id}/cancel'
+      - httpApi: 'POST /api/admin/uploads/{id}/artwork'
+      - httpApi: 'POST /api/admin/uploads/{id}/artwork/complete'
+      - httpApi: 'PATCH /api/admin/tracks/{id}'
+      - httpApi: 'DELETE /api/admin/tracks/{id}'
+      - httpApi: 'PUT /api/admin/tracks/order'
+      - httpApi: 'POST /api/admin/images'
+      - httpApi: 'POST /api/admin/images/{id}/complete'
   processUpload:
     handler: src/lambda.processUpload
-    timeout: 300
+    timeout: 900
+    memorySize: 2048
     events:
       - sqs:
           arn: !GetAtt UploadQueue.Arn

@@ -4,7 +4,9 @@ import { onMounted, ref } from 'vue'
 import type { ArtistProfile, PublicSiteSettings } from '@dtp-mix/shared'
 import { useRouter } from 'vue-router'
 import { admin } from '../api/admin'
+import { sendFile } from '../api/audio-upload'
 import AdminNav from '../components/AdminNav.vue'
+import ImagePicker from '../components/ImagePicker.vue'
 import { useAuth } from '../stores/auth'
 import { useCatalog } from '../stores/catalog'
 
@@ -75,6 +77,20 @@ async function signOut() {
     pending.value = false
   }
 }
+
+function uploadArtistImage(purpose: 'profile' | 'banner') {
+  return async (file: File, contentType: string) => {
+    const grant = await admin.imageGrant(file.size, contentType)
+    const controller = new AbortController()
+    try {
+      await sendFile(grant.target, file, contentType, controller.signal, () => undefined)
+      const { url } = await admin.imageComplete(grant.id, purpose)
+      return url
+    } finally {
+      controller.abort()
+    }
+  }
+}
 onMounted(load)
 </script>
 
@@ -87,8 +103,8 @@ onMounted(load)
           <div class="eyebrow"><LockKeyhole :size="14" /> Administration</div>
           <h1 id="settings-title">Settings<span>.</span></h1>
         </div>
-        <button class="button button--secondary" type="button" :disabled="pending" @click="signOut">
-          <LogOut :size="16" /> {{ pending ? 'Signing out…' : 'Sign out' }}
+        <button class="button button--danger" type="button" :disabled="pending" @click="signOut">
+          <LogOut :size="16" /> {{ pending ? 'Logging out…' : 'Log out' }}
         </button>
       </header>
       <p v-if="error" class="admin-error" role="alert">{{ error }}</p>
@@ -104,8 +120,16 @@ onMounted(load)
             <label>Artist name <input v-model="profile.artistName" required maxlength="80" /></label>
             <label>Location <input v-model="profile.location" maxlength="100" /></label>
             <label class="manage-fields__full">Biography <textarea v-model="profile.bio" rows="4" maxlength="1500"></textarea></label>
-            <label>Profile image URL <input v-model="profile.profileImageUrl" maxlength="2048" /></label>
-            <label>Banner image URL <input v-model="profile.bannerImageUrl" maxlength="2048" /></label>
+            <ImagePicker
+              class="manage-fields__full" label="Profile picture"
+              :url="profile.profileImageUrl" :upload="uploadArtistImage('profile')"
+              @update:url="profile.profileImageUrl = $event"
+            />
+            <ImagePicker
+              class="manage-fields__full" label="Banner image"
+              :url="profile.bannerImageUrl" :upload="uploadArtistImage('banner')"
+              @update:url="profile.bannerImageUrl = $event"
+            />
             <div v-for="(link, index) in profile.links" :key="index" class="manage-link manage-fields__full">
               <label>Link {{ index + 1 }} label <input v-model="link.label" required maxlength="50" /></label>
               <label>Link {{ index + 1 }} URL <input v-model="link.url" type="url" required maxlength="512" /></label>

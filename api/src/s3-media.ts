@@ -1,18 +1,23 @@
-import { CopyObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3'
+import { CloudFrontClient, CreateInvalidationCommand } from '@aws-sdk/client-cloudfront'
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3'
+import { randomUUID } from 'node:crypto'
 import { createPresignedPost } from './post-policy.js'
-import { grantSeconds, stagingKey } from './media.js'
-import type { MediaStore } from './media.js'
+import { grantSeconds } from './media.js'
+import type { MediaStore, StoredAudio } from './media.js'
 
-export function createS3Media(bucket: string): MediaStore {
+const publicCacheControl = 'public,max-age=86400'
+
+export function createS3Media(bucket: string, distributionId?: string): MediaStore {
   const s3 = new S3Client()
+  const cloudfront = distributionId ? new CloudFrontClient() : undefined
   return {
-    async grant(id, bytes) {
+    async grant(key, bytes, contentType) {
       const target = await createPresignedPost(s3, {
         bucket,
-        key: stagingKey(id),
+        key,
         expiresAt: Math.floor(Date.now() / 1000) + grantSeconds,
         size: bytes,
-        contentType: 'audio/mpeg',
+        contentType,
       })
       return target
     },
@@ -33,18 +38,35 @@ export function createS3Media(bucket: string): MediaStore {
       const result = await s3.send(new GetObjectCommand({
         Bucket: bucket, Key: key, VersionId: version, Range: `bytes=${offset}-${offset + bytes - 1}`,
       }))
-      if (!result.Body) throw new Error('S3 returned an empty audio range')
+      if (!result.Body) throw new Error('S3 returned an empty media range')
       return result.Body.transformToByteArray()
     },
-    async copy(source, version, destination) {
+    async copy(source, version, destination, contentType) {
       const path = [bucket, ...source.split('/')].map(encodeURIComponent).join('/')
       await s3.send(new CopyObjectCommand({
         Bucket: bucket,
         Key: destination,
-        CopySource: `${path}?versionId=${encodeURIComponent(version)}`,
+        CopySource: version ? `${path}?versionId=${encodeURIComponent(version)}` : path,
         MetadataDirective: 'REPLACE',
-        ContentType: 'audio/mpeg',
-        CacheControl: destination.startsWith('public/') ? 'public,max-age=31536000,immutable' : 'private,no-store',
+        ContentType: contentType,
+        CacheControl: destination.startsWith('public/') ? publicCacheControl : 'private,no-store',
+      }))
+    },
+    async put(key, bytes, contentType) {
+      await s3.send(new PutObjectCommand({
+        Bucket: bucket, Key: key, Body: bytes, ContentType: contentType,
+        CacheControl: key.startsWith('public/') ? publicCacheControl : 'private,no-store',
+      }))
+    },
+    async remove(key) {
+      // Versioned buckets keep prior versions; this unlists the current object.
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
+    },
+    async invalidate(paths) {
+      if (!cloudfront || !paths.length) return
+      await cloudfront.send(new CreateInvalidationCommand({
+        DistributionId: distributionId,
+        InvalidationBatch: { CallerReference: randomUUID(), Paths: { Quantity: paths.length, Items: paths } },
       }))
     },
   }

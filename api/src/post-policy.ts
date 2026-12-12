@@ -58,6 +58,7 @@ export async function createPresignedPost(
       'x-amz-credential': credential,
       'x-amz-date': amzDate,
       'x-amz-signature': hmac(signingKey, policy).toString('hex'),
+      'Content-Type': contentType,
       ...(credentials.sessionToken ? { 'x-amz-security-token': credentials.sessionToken } : {}),
     },
   } satisfies UploadGrant['target']

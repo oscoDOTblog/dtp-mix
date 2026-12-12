@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, LockKeyhole } from '@lucide/vue'
+import { ArrowLeft } from '@lucide/vue'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
@@ -30,7 +30,7 @@ async function signIn() {
   <section class="admin-page" aria-labelledby="login-title">
     <RouterLink class="back-link mono" :to="{ name: 'artist' }"><ArrowLeft :size="16" /> Artist page</RouterLink>
     <div class="admin-panel">
-      <div class="eyebrow"><LockKeyhole :size="14" /> Private access</div>
+      <div class="eyebrow">Link Start</div>
       <h1 id="login-title">Admin login<span>.</span></h1>
       <p>Sign in to manage DTP Mix.</p>
       <form class="admin-form" @submit.prevent="signIn">

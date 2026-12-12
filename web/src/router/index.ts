@@ -8,12 +8,16 @@ async function requireAdmin() {
   if (!await useAuth().refresh()) return { name: 'login', replace: true }
 }
 
+async function redirectIfAuthenticated() {
+  if (await useAuth().refresh()) return { name: 'settings', replace: true }
+}
+
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'artist', component: ArtistView },
     { path: '/track/:slug', name: 'track', component: TrackView, props: true },
-    { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { title: 'Admin login' } },
+    { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { title: 'Admin login' }, beforeEnter: redirectIfAuthenticated },
     {
       path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue'),
       meta: { title: 'Settings' }, beforeEnter: requireAdmin,
