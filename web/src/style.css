@@ -306,6 +306,11 @@ input[type="range"]:disabled { cursor: default; }
 .modal-panel { width: min(100%, 530px); max-height: 100%; overflow: auto; }
 .upload-drop { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--accent-border); border-radius: 5px; background: var(--panel); }
 .upload-drop span { overflow-wrap: anywhere; color: var(--muted); }
+.upload-drop__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.upload-drop__button { position: relative; overflow: hidden; }
+.upload-drop__button:has(input:disabled) { opacity: .5; }
+.upload-drop__button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.upload-drop__file { flex: 1 0 12rem; }
 .admin-form progress { width: 100%; accent-color: var(--accent); }
 .form-notice { margin-top: 12px; }
 .form-notice a, .manage-tracks a:hover { color: var(--accent); text-decoration: underline; }

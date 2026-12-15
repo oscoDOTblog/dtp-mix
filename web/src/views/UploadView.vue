@@ -193,13 +193,23 @@ onUnmounted(() => controller?.abort())
         <fieldset class="manage-fields" :disabled="busy || !!grant">
           <div class="upload-drop" @dragover.prevent @drop.prevent="chooseAudio($event.dataTransfer?.files[0])">
             <label for="upload-file">MP3 file</label>
-            <input id="upload-file" type="file" accept="audio/mpeg,.mp3" @change="chooseAudio(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
-            <span class="mono">{{ file?.name ?? 'Select a file or drop it here' }}</span>
+            <div class="upload-drop__row">
+              <label class="button button--secondary upload-drop__button" for="upload-file">
+                {{ file ? 'Replace MP3' : 'Choose MP3' }}
+                <input id="upload-file" type="file" accept="audio/mpeg,.mp3" @change="chooseAudio(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
+              </label>
+              <span class="mono upload-drop__file">{{ file?.name ?? 'Select a file or drop it here' }}</span>
+            </div>
           </div>
           <div class="upload-drop">
             <label for="upload-artwork">Cover artwork</label>
-            <input id="upload-artwork" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" :disabled="artworkDone" @change="chooseArtwork(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
-            <span class="mono">{{ artworkDone ? 'Artwork uploaded' : artwork?.name ?? 'Optional · JPEG, PNG, or WebP up to 10 MB' }}</span>
+            <div class="upload-drop__row">
+              <label class="button button--secondary upload-drop__button" for="upload-artwork">
+                {{ artworkDone ? 'Artwork uploaded' : 'Choose artwork' }}
+                <input id="upload-artwork" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" :disabled="artworkDone" @change="chooseArtwork(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
+              </label>
+              <span class="mono upload-drop__file">{{ artworkDone ? 'Cover art is in. It ships with the upload.' : artwork?.name ?? 'Optional · JPEG, PNG, or WebP up to 10 MB' }}</span>
+            </div>
           </div>
           <label>Track title <input v-model="metadata.title" required maxlength="150" /></label>
           <label>Genre <input v-model="metadata.genre" maxlength="80" /></label>
