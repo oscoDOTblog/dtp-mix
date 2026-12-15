@@ -78,7 +78,12 @@ test('uploads a draft and a release, persists profile changes, and streams only 
   const response = await releaseResult
   const completed = await response.json() as Extract<UploadProgress, { state: 'complete' }>
   const release = completed.track
-  await expect(page.getByRole('status')).toContainText('Live release was published.')
+  // The upload view now opens the finished track page. The e2e web server
+  // serves the demo catalog to public pages (only /api is proxied), so the
+  // freshly uploaded release 404s on the public track view here; production
+  // serves the real catalog. Assert the route change happened.
+  await expect(page).toHaveURL(new RegExp(`/track/${release.slug}$`), { timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Track not found' })).toBeVisible()
   const replay = await page.request.post(`${response.url()}/complete`, { headers: { Origin: baseURL! } })
   expect(replay.status()).toBe(200)
   expect(await replay.json()).toEqual(completed)
@@ -107,7 +112,7 @@ test('uploads a draft and a release, persists profile changes, and streams only 
   expect(stream.status()).toBe(206)
   expect(await stream.body()).toEqual((await readFile(fixture)).subarray(0, 1024))
 
-  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Library' }).click()
+  await page.goto('/library')
   await expect(page.getByText('Private rehearsal', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Live release' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Move track up' }).first()).toBeDisabled()

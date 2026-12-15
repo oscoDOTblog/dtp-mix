@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LockKeyhole, LogOut, Plus, X } from '@lucide/vue'
+import { LockKeyhole, Plus, X } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import type { ArtistProfile, PublicSiteSettings } from '@dtp-mix/shared'
 import { useRouter } from 'vue-router'
@@ -7,6 +7,7 @@ import { admin } from '../api/admin'
 import { sendFile } from '../api/audio-upload'
 import AdminNav from '../components/AdminNav.vue'
 import ImagePicker from '../components/ImagePicker.vue'
+import SaoLogoutButton from '../components/SaoLogoutButton.vue'
 import { useAuth } from '../stores/auth'
 import { useCatalog } from '../stores/catalog'
 
@@ -103,9 +104,7 @@ onMounted(load)
           <div class="eyebrow"><LockKeyhole :size="14" /> Administration</div>
           <h1 id="settings-title">Settings<span>.</span></h1>
         </div>
-        <button class="button button--danger" type="button" :disabled="pending" @click="signOut">
-          <LogOut :size="16" /> {{ pending ? 'Logging out…' : 'Log out' }}
-        </button>
+        <SaoLogoutButton :pending="pending" @press="signOut" />
       </header>
       <p v-if="error" class="admin-error" role="alert">{{ error }}</p>
       <template v-if="loadError">

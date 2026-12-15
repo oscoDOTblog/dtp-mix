@@ -3,12 +3,15 @@ import { Upload } from '@lucide/vue'
 import { maxAudioBytes } from '@dtp-mix/shared'
 import type { AdminTrack, TrackMetadata, UploadGrant } from '@dtp-mix/shared'
 import { onUnmounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { admin, AdminRequestError } from '../api/admin'
+import { catalog as catalogApi, isDemo } from '../api/catalog'
 import { imageContentType, readAudioDuration, sendFile, validateImageFile } from '../api/audio-upload'
 import AdminNav from '../components/AdminNav.vue'
 import { useCatalog } from '../stores/catalog'
 
 const catalog = useCatalog()
+const router = useRouter()
 const file = ref<File>()
 const artwork = ref<File>()
 const metadata = reactive<TrackMetadata>({
@@ -63,6 +66,29 @@ async function waitForTrack(id: string, signal: AbortSignal) {
   throw new Error('Storage is still preparing this track. Check the library or retry saving in a moment.')
 }
 
+const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+
+// Land on the finished track page as soon as its waveform reaches the CDN, so
+// the player never opens with a bare timeline. Falls back to a plain timeline
+// if the waveform is still processing.
+async function openTrack(track: AdminTrack, signal: AbortSignal) {
+  if (!isDemo) {
+    const until = Date.now() + 25_000
+    let withWaveform = false
+    while (!withWaveform && Date.now() < until) {
+      signal.throwIfAborted()
+      try {
+        withWaveform = (await catalogApi.track(track.slug, signal)).waveformUrl !== undefined
+      } catch {
+        // The catalog can briefly miss a fresh release; keep polling.
+      }
+      if (!withWaveform) await pause(1_200)
+    }
+  }
+  signal.throwIfAborted()
+  await router.push({ name: 'track', params: { slug: track.slug } })
+}
+
 async function upload() {
   const audio = file.value
   if (busy.value || !audio) return
@@ -101,7 +127,11 @@ async function upload() {
     artwork.value = undefined
     file.value = undefined
     Object.assign(metadata, { title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false })
-    if (completed.value.status === 'published') void catalog.loadTracks()
+    if (completed.value.status === 'published') {
+      void catalog.loadTracks()
+      phase.value = 'Opening track…'
+      await openTrack(completed.value, signal)
+    }
   } catch (cause) {
     if (signal.aborted) return
     error.value = cause instanceof Error ? cause.message : 'Audio could not be uploaded.'

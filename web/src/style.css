@@ -126,6 +126,23 @@ h1 > span, h2 > span { color: var(--accent); }
 .button--primary:hover { filter: brightness(1.12); }
 .button--danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .button--danger:hover { filter: brightness(1.1); }
+.logout-sao {
+  position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 46px;
+  padding: 8px 18px 8px 9px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--surface); color: var(--text);
+}
+.logout-sao__tip {
+  position: absolute; top: 50%; left: -8px; width: 14px; height: 14px; transform: translateY(-50%);
+  background: var(--surface); clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+.logout-sao__badge {
+  display: grid; place-items: center; width: 29px; height: 29px;
+  color: #fff; background: var(--danger); border-radius: 50%;
+}
+.logout-sao__label { font-size: .72rem; font-weight: 700; letter-spacing: .13em; transform: skewX(-9deg); }
+.logout-sao:not(:disabled):hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+.logout-sao:not(:disabled):hover .logout-sao__badge { color: var(--danger); background: var(--surface); }
+.logout-sao:not(:disabled):hover .logout-sao__tip { background: var(--danger); }
 .button--secondary:hover { color: var(--accent); background: var(--accent-surface); border-color: var(--accent-border); }
 
 .banner {
