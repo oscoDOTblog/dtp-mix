@@ -214,7 +214,7 @@ onUnmounted(() => controller?.abort())
           <label>Track title <input v-model="metadata.title" required maxlength="150" /></label>
           <label>Genre <input v-model="metadata.genre" maxlength="80" /></label>
           <label>Track type
-            <select v-model="metadata.type"><option value="mix">DJ mix</option><option value="single">Single</option></select>
+            <select v-model="metadata.type"><option value="mix">Mix</option><option value="single">Single</option></select>
           </label>
           <label class="manage-fields__full">Description <textarea v-model="metadata.description" rows="4" maxlength="3500"></textarea></label>
           <label>Visibility

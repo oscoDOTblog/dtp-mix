@@ -165,6 +165,16 @@ h1 > span, h2 > span { color: var(--accent); }
 .archive__header { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 18px; }
 .archive__header .eyebrow { margin-bottom: 8px; }
 .archive__count { padding: 6px 9px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); background: var(--panel); }
+.archive__tabs { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 15px; }
+.archive__tab {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 14px;
+  border: 1px solid var(--border); border-radius: 999px; color: var(--muted); background: var(--surface);
+}
+.archive__tab span { opacity: .72; }
+.archive__tab:hover { border-color: var(--accent-border); color: var(--accent); }
+.archive__tab[aria-selected="true"], .archive__tab[aria-selected="true"]:hover {
+  color: var(--on-accent); background: var(--accent); border-color: var(--accent);
+}
 .track-list { display: grid; gap: 14px; padding: 0; list-style: none; }
 .track-row {
   display: grid; grid-template-columns: clamp(126px, 18vw, 216px) minmax(0, 1fr);

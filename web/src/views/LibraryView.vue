@@ -194,7 +194,7 @@ async function removeTrack(track: AdminTrack) {
             <label>Track title <input v-model="editForm.title" required maxlength="150" /></label>
             <label>Genre <input v-model="editForm.genre" maxlength="80" /></label>
             <label>Track type
-              <select v-model="editForm.type"><option value="mix">DJ mix</option><option value="single">Single</option></select>
+              <select v-model="editForm.type"><option value="mix">Mix</option><option value="single">Single</option></select>
             </label>
             <label>Visibility
               <select v-model="editForm.status"><option value="draft">Draft</option><option value="published">Public</option></select>

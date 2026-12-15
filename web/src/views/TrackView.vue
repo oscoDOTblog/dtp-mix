@@ -48,7 +48,7 @@ watch([() => props.slug, retry], async ([slug], _, onCleanup) => {
         <AudioLines v-else :size="60" aria-hidden="true" />
       </div>
       <div class="detail__copy">
-        <div class="eyebrow">{{ track.type === 'mix' ? 'DJ Mix' : 'Single' }}</div>
+        <div class="eyebrow">{{ track.type === 'mix' ? 'Mix' : 'Single' }}</div>
         <h1>{{ track.title }}</h1>
         <p class="detail__artist">{{ track.artist }}</p>
         <div class="detail__meta mono">
