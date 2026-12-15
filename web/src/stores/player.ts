@@ -71,7 +71,7 @@ export const usePlayer = defineStore('player', () => {
       if (session && typeof MediaMetadata !== 'undefined') {
         session.metadata = new MediaMetadata({
           title: track.title,
-          artist: track.artist,
+          artist: track.featuredArtists ? `${track.artist} · feat. ${track.featuredArtists}` : track.artist,
           artwork: track.artworkUrl ? [{ src: new URL(track.artworkUrl, location.href).href }] : [],
         })
       }

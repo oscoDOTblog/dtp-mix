@@ -63,18 +63,19 @@ export interface CatalogStore {
 }
 
 function trackSummary(track: TrackRecord): AdminTrack {
-  const { id, slug, artist, title, genre, description, type, status, allowDownload,
+  const { id, slug, artist, title, genre, description, type, status, allowDownload, featuredArtists,
     createdAt, publishedAt, fileSizeBytes, durationSeconds } = track
-  return { id, slug, artist, title, genre, description, type, status, allowDownload,
+  return { id, slug, artist, title, genre, description, type, status, allowDownload, featuredArtists,
     createdAt, publishedAt, fileSizeBytes, durationSeconds,
     artworkUrl: track.artworkKey?.startsWith('public/') ? mediaUrl(track.artworkKey) : undefined }
 }
 
 function publicTrack(track: TrackRecord): PublishedTrack | undefined {
   if (track.status !== 'published' || !track.publishedAt) return
-  const { id, slug, title, artist, description, genre, type, durationSeconds, publishedAt } = track
+  const { id, slug, title, artist, description, genre, type, durationSeconds, publishedAt, featuredArtists } = track
   const audioUrl = publicAudioPath(id)
   return { id, slug, title, artist, description, genre, type, durationSeconds, publishedAt, audioUrl,
+    featuredArtists: featuredArtists || undefined,
     artworkUrl: track.artworkKey?.startsWith('public/') ? mediaUrl(track.artworkKey) : undefined,
     waveformUrl: track.waveformKey?.startsWith('public/') ? mediaUrl(track.waveformKey) : undefined,
     downloadUrl: track.allowDownload ? audioUrl : undefined }

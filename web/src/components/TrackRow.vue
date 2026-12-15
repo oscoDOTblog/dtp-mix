@@ -30,7 +30,7 @@ const { shareTrack, sharingMessage, manualLink, linkInput } = useTrackShare(() =
         <Pause v-if="playing" :size="20" fill="currentColor" /><Play v-else :size="20" fill="currentColor" />
       </button>
       <div class="track-row__title">
-        <p>{{ track.artist }}</p>
+        <p>{{ track.artist }}<template v-if="track.featuredArtists"> · feat. {{ track.featuredArtists }}</template></p>
         <RouterLink :to="detailRoute">{{ track.title }}</RouterLink>
       </div>
       <div class="track-row__meta">

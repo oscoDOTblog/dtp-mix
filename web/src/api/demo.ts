@@ -22,6 +22,7 @@ export const tracks: PublishedTrack[] = [
 ].map((track) => ({
   ...track,
   artist: profile.artistName,
+  featuredArtists: '',
   type: 'mix',
   audioUrl: `/demo/${track.slug}.mp3`,
   artworkUrl: `/demo/${track.slug}.svg`,

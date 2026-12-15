@@ -11,7 +11,7 @@ const tracks = ref<AdminTrack[]>()
 const error = ref('')
 const acting = ref(false)
 const editing = ref<AdminTrack>()
-const editForm = reactive<TrackMetadata>({ title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false })
+const editForm = reactive<TrackMetadata>({ title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false, featuredArtists: '' })
 const editSaving = ref(false)
 const editError = ref('')
 const editArtwork = ref<File>()
@@ -39,6 +39,7 @@ function openEdit(track: AdminTrack) {
   Object.assign(editForm, {
     title: track.title, genre: track.genre, description: track.description,
     type: track.type, status: track.status, allowDownload: track.allowDownload,
+    featuredArtists: track.featuredArtists ?? '',
   })
 }
 
@@ -90,7 +91,7 @@ async function togglePublish(track: AdminTrack) {
     const updated = await admin.updateTrack(track.id, {
       title: track.title, genre: track.genre, description: track.description,
       type: track.type, status: track.status === 'published' ? 'draft' : 'published',
-      allowDownload: track.allowDownload,
+      allowDownload: track.allowDownload, featuredArtists: track.featuredArtists ?? '',
     })
     tracks.value = tracks.value?.map((entry) => entry.id === updated.id ? updated : entry)
   } catch (cause) {
@@ -193,6 +194,9 @@ async function removeTrack(track: AdminTrack) {
           <fieldset class="manage-fields" :disabled="editSaving">
             <label>Track title <input v-model="editForm.title" required maxlength="150" /></label>
             <label>Genre <input v-model="editForm.genre" maxlength="80" /></label>
+            <label>Featured artists
+              <input v-model="editForm.featuredArtists" maxlength="200" placeholder="e.g. Jerry Clavier, Alex Hyper" />
+            </label>
             <label>Track type
               <select v-model="editForm.type"><option value="mix">Mix</option><option value="single">Single</option></select>
             </label>

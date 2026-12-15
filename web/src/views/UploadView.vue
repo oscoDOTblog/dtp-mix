@@ -15,7 +15,7 @@ const router = useRouter()
 const file = ref<File>()
 const artwork = ref<File>()
 const metadata = reactive<TrackMetadata>({
-  title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false,
+  title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false, featuredArtists: '',
 })
 const grant = ref<UploadGrant>()
 const progress = ref(0)
@@ -126,7 +126,7 @@ async function upload() {
     artworkDone.value = false
     artwork.value = undefined
     file.value = undefined
-    Object.assign(metadata, { title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false })
+    Object.assign(metadata, { title: '', genre: '', description: '', type: 'mix', status: 'draft', allowDownload: false, featuredArtists: '' })
     if (completed.value.status === 'published') {
       void catalog.loadTracks()
       phase.value = 'Opening track…'
@@ -213,6 +213,9 @@ onUnmounted(() => controller?.abort())
           </div>
           <label>Track title <input v-model="metadata.title" required maxlength="150" /></label>
           <label>Genre <input v-model="metadata.genre" maxlength="80" /></label>
+          <label>Featured artists
+            <input v-model="metadata.featuredArtists" maxlength="200" placeholder="e.g. Jerry Clavier, Alex Hyper" />
+          </label>
           <label>Track type
             <select v-model="metadata.type"><option value="mix">Mix</option><option value="single">Single</option></select>
           </label>

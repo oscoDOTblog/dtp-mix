@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from '@lucide/vue'
+import { computed } from 'vue'
 import { formatDuration } from '../format'
 import { usePlayer } from '../stores/player'
 import BrandMark from './BrandMark.vue'
 
 const player = usePlayer()
+const caption = computed(() => {
+  const track = player.currentTrack
+  return track ? [track.artist, track.featuredArtists && `feat. ${track.featuredArtists}`].filter(Boolean).join(' · ') : 'Now playing'
+})
 </script>
 
 <template>
@@ -15,7 +20,7 @@ const player = usePlayer()
         <img v-if="player.currentTrack?.artworkUrl" :src="player.currentTrack.artworkUrl" alt="" width="44" height="44" />
         <div v-else class="player__mark"><BrandMark /></div>
         <div class="player__track-text">
-          <div class="mono player__caption">{{ player.currentTrack ? player.currentTrack.artist : 'Now playing' }}</div>
+          <div class="mono player__caption">{{ player.currentTrack ? caption : 'Now playing' }}</div>
           <p>{{ player.currentTrack?.title ?? 'Select a track' }}</p>
         </div>
       </div>

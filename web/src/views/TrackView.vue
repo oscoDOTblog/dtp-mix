@@ -50,7 +50,7 @@ watch([() => props.slug, retry], async ([slug], _, onCleanup) => {
       <div class="detail__copy">
         <div class="eyebrow">{{ track.type === 'mix' ? 'Mix' : 'Single' }}</div>
         <h1>{{ track.title }}</h1>
-        <p class="detail__artist">{{ track.artist }}</p>
+        <p class="detail__artist">{{ track.artist }}<template v-if="track.featuredArtists"> · feat. {{ track.featuredArtists }}</template></p>
         <div class="detail__meta mono">
           <span v-if="site.settings?.showGenre !== false && track.genre">{{ track.genre }}</span>
           <span>{{ formatDuration(track.durationSeconds) }}</span>

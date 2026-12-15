@@ -94,6 +94,7 @@ export function parseTrackMetadata(value: Record<string, unknown>): TrackMetadat
     type,
     status,
     allowDownload: bool(value.allowDownload, 'Allow downloads'),
+    featuredArtists: text(value.featuredArtists ?? '', 'Featured artists', 200),
   }
 }
 

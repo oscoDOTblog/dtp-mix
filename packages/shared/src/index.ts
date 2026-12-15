@@ -2,6 +2,7 @@ export interface PlayableTrack {
   id: string
   title: string
   artist: string
+  featuredArtists?: string
   audioUrl: string
   artworkUrl?: string
   waveformUrl?: string
@@ -47,6 +48,7 @@ export interface TrackMetadata {
   type: 'mix' | 'single'
   status: 'draft' | 'published'
   allowDownload: boolean
+  featuredArtists: string
 }
 
 export interface NewUpload extends TrackMetadata {
