@@ -12,8 +12,3 @@ const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone
 export function formatDate(date: string): string {
   return dateFormat.format(new Date(date))
 }
-
-// Renders the artist line as a single name; featured artists extend it when set.
-export function formatArtist(artist: string, featuredArtists?: string): string {
-  return featuredArtists ? `${artist} feat. ${featuredArtists}` : artist
-}

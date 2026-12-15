@@ -4,7 +4,7 @@ import type { PublishedTrack } from '@dtp-mix/shared'
 import { computed } from 'vue'
 import { usePlayer } from '../stores/player'
 import { useCatalog } from '../stores/catalog'
-import { formatArtist, formatDate, formatDuration } from '../format'
+import { formatDate, formatDuration } from '../format'
 import { useTrackShare } from '../composables/useTrackShare'
 import Waveform from './Waveform.vue'
 
@@ -30,7 +30,7 @@ const { shareTrack, sharingMessage, manualLink, linkInput } = useTrackShare(() =
         <Pause v-if="playing" :size="20" fill="currentColor" /><Play v-else :size="20" fill="currentColor" />
       </button>
       <div class="track-row__title">
-        <p>{{ formatArtist(track.artist, track.featuredArtists) }}</p>
+        <p>{{ track.featuredArtists || track.artist }}</p>
         <RouterLink :to="detailRoute">{{ track.title }}</RouterLink>
       </div>
       <div class="track-row__meta">

@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { PlayableTrack } from '@dtp-mix/shared'
-import { formatArtist } from '../format'
 
 // Port of DTP Tunes' AudioEngine and queue store. Keep one native media
 // element for range seeking, lock-screen controls, and playback between views.
@@ -72,7 +71,7 @@ export const usePlayer = defineStore('player', () => {
       if (session && typeof MediaMetadata !== 'undefined') {
         session.metadata = new MediaMetadata({
           title: track.title,
-          artist: formatArtist(track.artist, track.featuredArtists),
+          artist: track.featuredArtists || track.artist,
           artwork: track.artworkUrl ? [{ src: new URL(track.artworkUrl, location.href).href }] : [],
         })
       }
