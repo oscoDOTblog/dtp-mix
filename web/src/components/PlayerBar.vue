@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from '@lucide/vue'
 import { computed } from 'vue'
-import { formatDuration } from '../format'
+import { formatArtist, formatDuration } from '../format'
 import { usePlayer } from '../stores/player'
 import BrandMark from './BrandMark.vue'
 
 const player = usePlayer()
 const caption = computed(() => {
   const track = player.currentTrack
-  return track ? [track.artist, track.featuredArtists && `feat. ${track.featuredArtists}`].filter(Boolean).join(' · ') : 'Now playing'
+  return track ? formatArtist(track.artist, track.featuredArtists) : 'Now playing'
 })
 </script>
 

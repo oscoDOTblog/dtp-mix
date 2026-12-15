@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import type { PublishedTrack } from '@dtp-mix/shared'
 import { catalog, CatalogError } from '../api/catalog'
 import Waveform from '../components/Waveform.vue'
-import { formatDate, formatDuration } from '../format'
+import { formatArtist, formatDate, formatDuration } from '../format'
 import { useTrackShare } from '../composables/useTrackShare'
 import { useCatalog } from '../stores/catalog'
 import { usePlayer } from '../stores/player'
@@ -50,7 +50,7 @@ watch([() => props.slug, retry], async ([slug], _, onCleanup) => {
       <div class="detail__copy">
         <div class="eyebrow">{{ track.type === 'mix' ? 'Mix' : 'Single' }}</div>
         <h1>{{ track.title }}</h1>
-        <p class="detail__artist">{{ track.artist }}<template v-if="track.featuredArtists"> · feat. {{ track.featuredArtists }}</template></p>
+        <p class="detail__artist">{{ formatArtist(track.artist, track.featuredArtists) }}</p>
         <div class="detail__meta mono">
           <span v-if="site.settings?.showGenre !== false && track.genre">{{ track.genre }}</span>
           <span>{{ formatDuration(track.durationSeconds) }}</span>
